@@ -1,13 +1,23 @@
+import type { NextRequest } from "../api/client";
 import { REPORT_TYPES, type Letter } from "../api/contract";
+import { small } from "../discord/text";
 import {
   answerFailedNotice,
   answeredCard,
   cardFailedNotice,
   checkingCard,
   checkingNotice,
+  checkOffer,
   closeReport,
   failedCard,
+  finishButton,
   finished,
+  forgetFailedNotice,
+  forgetQuestion,
+  meFailedNotice,
+  mePanel,
+  movedOn,
+  noMatchNotice,
   notice,
   noStockNotice,
   openReport,
@@ -29,13 +39,22 @@ import {
   type Deps,
 } from "./respond";
 
-/** `/physics`, and "Start a fresh question" on a notice. */
+/**
+ * `/physics`, and "Start a fresh question" on a notice. A check that is ready
+ * is offered first, once, and never while another question is open.
+ */
 export async function startPractice(deps: Deps, i: AnyInteraction): Promise<void> {
   const reply = await begin(deps, i);
+  // Practice goes ahead without this if it can't be read.
+  const me = await deps.api.glance(studentOf(i));
+  if (me.ok && me.data.dueCheck && !me.data.openCard) {
+    await deliver(deps, i, reply, checkOffer(me.data.dueCheck));
+    return;
+  }
   const outcome = await deps.api.privateCard(studentOf(i));
   if (outcome.ok) {
-    const { card } = outcome.data;
-    await deliver(deps, i, reply, card ? privateCard(card) : noStockNotice());
+    const { card, continuation } = outcome.data;
+    await deliver(deps, i, reply, card ? privateCard(card) : noStockNotice(continuation));
   } else if (outcome.problem.reason === "FAILED") {
     await deliver(deps, i, reply, cardFailedNotice());
   } else {
@@ -78,6 +97,100 @@ export async function answer(deps: Deps, i: Component, ref: string, letter: Lett
   }
 }
 
+/**
+ * The way forward from a result. `ref` is the result's own card: the result
+ * stays, and the next question goes underneath. From a notice there is no
+ * `ref`, and the question takes the notice's place.
+ *
+ * The bot only passes on what was pressed. Whether there is such a question,
+ * and whether it is free, is the service's to say.
+ */
+export async function moveOn(
+  deps: Deps,
+  i: Component,
+  ref: string,
+  request: NextRequest,
+): Promise<void> {
+  const { intent } = request;
+  const guessed = intent === "retry" && request.guessed;
+  const reply = await begin(deps, i);
+  const result = ref ? reply.before : null;
+  const outcome = await deps.api.next(studentOf(i), request);
+
+  if (outcome.ok) {
+    const { card, bookedCheck, continuation } = outcome.data;
+    const next = card
+      ? privateCard(card, guessed ? COPY.afterGuess : undefined)
+      : intent === "practice"
+        ? noStockNotice(continuation)
+        : null;
+    if (!result) {
+      await deliver(deps, i, reply, next ?? noMatchNotice());
+      return;
+    }
+    const line = guessed ? small(COPY.guessed) : next ? undefined : COPY.noMatch;
+    // Another answer in the lesson moves its check, so the old day may be wrong.
+    const finish = intent === "practice" ? undefined : finishButton(ref, bookedCheck);
+    const after = movedOn(result, line, finish);
+    await deliver(deps, i, reply, after, ...(next ? [next] : []));
+    return;
+  }
+
+  const { problem } = outcome;
+  if (problem.reason === "FAILED") {
+    // The buttons come back, and pressing one again is the way to try again.
+    if (result) await deliver(deps, i, reply, result, notice(COPY.cardFailed));
+    else await deliver(deps, i, reply, cardFailedNotice(intent === "check" ? "check" : "practice"));
+    return;
+  }
+  const why = problemNotice(problem);
+  if (!result || (intent === "retry" && NEEDS_FRESH_CARD.has(problem.reason))) {
+    await deliver(deps, i, reply, why);
+  } else if (problem.reason === "DAILY_LIMIT") {
+    await deliver(deps, i, reply, movedOn(result), why);
+  } else {
+    await deliver(deps, i, reply, result, why);
+  }
+}
+
+/** `/me`, and "Try again" under it. */
+export async function showMe(deps: Deps, i: AnyInteraction): Promise<void> {
+  const reply = await begin(deps, i);
+  const outcome = await deps.api.me(studentOf(i));
+  if (outcome.ok) await deliver(deps, i, reply, mePanel(outcome.data));
+  else if (outcome.problem.reason === "FAILED") await deliver(deps, i, reply, meFailedNotice());
+  else await deliver(deps, i, reply, problemNotice(outcome.problem));
+}
+
+/** A result from the `/me` menu. The list stays, and the result goes underneath. */
+export async function openResult(deps: Deps, i: Component): Promise<void> {
+  const ref = i.isStringSelectMenu() ? i.values[0] : undefined;
+  const reply = await begin(deps, i);
+  if (!reply.before || !ref) return;
+  const outcome = await deps.api.result(studentOf(i), ref);
+  const views = outcome.ok
+    ? resultViews(outcome.data.result, reply.format)
+    : outcome.problem.reason === "FAILED"
+      ? [resultFailedNotice(ref)]
+      : [problemNotice(outcome.problem)];
+  await deliver(deps, i, reply, reply.before, ...views);
+}
+
+/** `/forget`. Nothing is deleted until the student confirms. */
+export async function askToForget(deps: Deps, i: AnyInteraction): Promise<void> {
+  await deliver(deps, i, await begin(deps, i), forgetQuestion());
+}
+
+export async function forget(deps: Deps, i: Component): Promise<void> {
+  const reply = await begin(deps, i);
+  const outcome = await deps.api.forget(studentOf(i));
+  if (outcome.ok) await deliver(deps, i, reply, notice(COPY.forgotten));
+  // Never says the records are gone, or still there, without knowing.
+  else await deliver(deps, i, reply, forgetFailedNotice());
+}
+
+export const keep = (i: Component) => change(i, () => notice(COPY.kept));
+
 /** "See my result" on a closed card. Never grades. */
 export async function myResult(deps: Deps, i: Component, ref: string): Promise<void> {
   const reply = await begin(deps, i);
@@ -107,7 +220,7 @@ export async function sendReport(deps: Deps, i: Component, ref: string): Promise
   if (!reply.before) return;
   const outcome = await deps.api.report(studentOf(i), ref, type);
   if (outcome.ok) {
-    await deliver(deps, i, reply, reported(reply.before, ref));
+    await deliver(deps, i, reply, reported(reply.before));
   } else {
     const { problem } = outcome;
     const why = problem.reason === "FAILED" ? notice(COPY.reportFailed) : problemNotice(problem);
@@ -115,4 +228,5 @@ export async function sendReport(deps: Deps, i: Component, ref: string): Promise
   }
 }
 
-export const finish = (i: Component) => change(i, finished);
+export const finish = (i: Component, extra: string) =>
+  change(i, (before) => finished(before, extra));

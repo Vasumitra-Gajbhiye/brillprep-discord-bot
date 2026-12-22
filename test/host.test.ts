@@ -41,7 +41,7 @@ test("posting opens the card first, then posts, then records the message", async
   const panel = sam.latest();
   assert.equal(
     wordsOn(sam.sees()[0]!),
-    "**Posted to #physics-p1.** Students answer privately. You can't see who chose what.",
+    "**Posted to #physics-p1.** Students answer privately. You can't see who chose what.\nTo talk it through, start a thread on the question and put the working in spoilers.",
   );
   assert.deepEqual(buttonsOn(sam.sees()[0]!), ["Close card"]);
   assert.equal(panel.id, card.id);
@@ -279,7 +279,7 @@ test("commands stay in servers, and host ones start hidden from students", () =>
   const all = commandDefinitions();
   assert.deepEqual(
     all.map(({ name }) => name),
-    ["physics", "challenge", "Close card"],
+    ["physics", "me", "forget", "challenge", "Close card"],
   );
   for (const command of all) {
     assert.deepEqual(command.contexts, [0]);
@@ -288,10 +288,10 @@ test("commands stay in servers, and host ones start hidden from students", () =>
   const manage = String(PermissionFlagsBits.ManageGuild);
   assert.deepEqual(
     all.map((command) => command.default_member_permissions),
-    [undefined, manage, manage],
+    [undefined, undefined, undefined, manage, manage],
   );
   assert.deepEqual(
     commandDefinitions({ hostedOnly: true }).map(({ name }) => name),
-    ["challenge", "Close card"],
+    ["me", "forget", "challenge", "Close card"],
   );
 });

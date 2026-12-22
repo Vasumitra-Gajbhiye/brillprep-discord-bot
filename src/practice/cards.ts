@@ -3,16 +3,28 @@ import type { MessageFormat } from "../config";
 import {
   LETTERS,
   REPORT_TYPES,
+  type BookedCheck,
   type Card,
+  type Continuation,
+  type DueCheck,
   type Letter,
   type Line,
+  type Me,
   type Problem,
   type Result,
 } from "../api/contract";
 import { makeId, parseId, type Verb } from "../discord/ids";
-import { escapeMarkdown as plain, small, timestamp } from "../discord/text";
+import { ago, escapeMarkdown as plain, small, timestamp } from "../discord/text";
 import { fits, type Block, type Button, type View } from "../discord/view";
-import { COPY, NEEDS_FRESH_CARD, problemText, REPORT_LABELS } from "./copy";
+import {
+  allowanceAfter,
+  allowanceNow,
+  COPY,
+  historyEntry,
+  NEEDS_FRESH_CARD,
+  problemText,
+  REPORT_LABELS,
+} from "./copy";
 
 const GREEN = 0x1f8b4c;
 const GREY = 0x80848e;
@@ -25,10 +37,41 @@ const buttons = (...list: Button[]): Block => ({ type: "buttons", buttons: list 
 
 const freshButton: Button = { id: makeId("fresh"), label: "Start a fresh question", primary: true };
 const reportButton = (ref: string): Button => ({ id: makeId("report", ref), label: "Report" });
-const finishButton = (ref?: string, label = "Finish"): Button => ({
-  id: makeId("finish", ref),
-  label,
+const doneButton: Button = { id: makeId("finish"), label: "Done" };
+const webButton = ({ label, url }: Continuation): Button => ({ label, url });
+const checkButton = (topic: string, ref?: string): Button => ({
+  id: makeId("check", ref),
+  label: `Try the ${topic} check`,
+  primary: true,
 });
+
+const ID_MAX = 100;
+
+/**
+ * Finish asks the service nothing, so its ID carries what to say about a check:
+ * when it is ready, in seconds, and the topic. A long topic is left out.
+ */
+export function finishButton(ref: string, check?: BookedCheck): Button {
+  const label = "Finish";
+  if (check) {
+    const seconds = Math.floor(Date.parse(check.from) / 1000);
+    const topic = Buffer.from(check.topic).toString("base64url");
+    const id = makeId("finish", ref, `${seconds}-${topic}`);
+    if (id.length <= ID_MAX) return { id, label };
+  }
+  return { id: makeId("finish", ref), label };
+}
+
+/** What Finish leaves behind. The words never depend on how long they were away. */
+function doneLine(extra: string, now = Date.now()): string {
+  const match = /^(\d{1,12})-([\w-]+)$/.exec(extra);
+  if (!match) return COPY.done;
+  const from = Number(match[1]) * 1000;
+  const topic = Buffer.from(match[2]!, "base64url").toString();
+  return from <= now
+    ? COPY.doneCheckReady(topic)
+    : COPY.doneCheckBooked(topic, new Date(from).toISOString());
+}
 
 const LIST_ITEM = /^(?:• |\d+\. )/;
 
@@ -107,15 +150,19 @@ export const closedCard = (card: Card): View => ({
   ],
 });
 
-export const privateCard = (card: Card): View => ({
-  ...(card.resumed ? { above: small(COPY.resumed) } : {}),
-  blocks: [
-    ...question(card),
-    letterRow(card.ref),
-    buttons(reportButton(card.ref)),
-    foot(`${plain(card.source)} · Only you can see this card`),
-  ],
-});
+/** `above` says why this card came, unless it was open already. */
+export function privateCard(card: Card, above?: string): View {
+  const line = card.resumed ? COPY.resumed : above;
+  return {
+    ...(line ? { above: small(line) } : {}),
+    blocks: [
+      ...question(card),
+      letterRow(card.ref),
+      buttons(reportButton(card.ref)),
+      foot(`${plain(card.source)} · Only you can see this card`),
+    ],
+  };
+}
 
 /* ------------- a private card, redrawn from its own message ------------- */
 
@@ -180,14 +227,36 @@ function markChoices(blocks: Block[], { selected, answer }: Result): Block[] {
 
 /* ------------------------------ the result ------------------------------ */
 
-function allowanceLine({ allowance }: Result): Block[] {
-  if (!allowance?.counted) return [];
-  const left =
-    allowance.remaining > 0
-      ? `${allowance.remaining} of ${allowance.limit} left today`
-      : "That was today's last one";
-  return [text(small(`${left} · more at ${timestamp(allowance.resetsAt, "t")}`))];
+/** Their own progress on this idea, never anyone else's. */
+function comparisonLine({ comparison, answeredAt }: Result): Block[] {
+  if (!comparison) return [];
+  const { missedAt } = comparison;
+  const sameDay = missedAt.slice(0, 10) === answeredAt.slice(0, 10);
+  return [text(sameDay ? COPY.overcameToday : COPY.overcame(missedAt))];
 }
+
+/** One way forward at most, and Finish always last. */
+function resultButtons(result: Result): Block {
+  const { cardRef: ref, dueCheck, bookedCheck, continuation } = result;
+  const offers = (action: string) => result.actions.includes(action);
+  return buttons(
+    ...(offers("retry")
+      ? [{ id: makeId("retry", ref), label: "Try another like this", primary: true }]
+      : offers("check") && dueCheck
+        ? [checkButton(dueCheck.topic, ref)]
+        : offers("practice")
+          ? [{ id: makeId("practice", ref), label: "Next question", primary: true }]
+          : []),
+    ...(offers("guessed") ? [{ id: makeId("guessed", ref), label: "I guessed" }] : []),
+    ...(offers("web") && continuation ? [webButton(continuation)] : []),
+    ...(offers("report") ? [reportButton(ref)] : []),
+    // A check that is already waiting says so, whenever its idea was met.
+    finishButton(ref, dueCheck ? { topic: dueCheck.topic, from: dueCheck.metAt } : bookedCheck),
+  );
+}
+
+const allowanceLine = ({ allowance }: Result): Block[] =>
+  allowance?.counted ? [text(small(allowanceAfter(allowance)))] : [];
 
 /** The working on its own, in as many messages as it needs. */
 function workingViews(blocks: Block[], format: MessageFormat): View[] {
@@ -215,7 +284,7 @@ function workingViews(blocks: Block[], format: MessageFormat): View[] {
  * top. When it won't all fit, the working moves to a message of its own.
  */
 export function resultViews(result: Result, format: MessageFormat, card?: PrivateCard): View[] {
-  const { correct, selected, answer, note, cardRef } = result;
+  const { correct, selected, answer, note } = result;
   // An option that is a sentence brings its own full stop.
   const right = `${answer}, ${plain(result.answerText).replace(/\.$/, "")}`;
   const verdict: Block[] = [
@@ -229,6 +298,8 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
           ),
         ]),
     text(correct ? `**Correct. ${right}.**` : `**Not quite. It's ${right}.**`),
+    ...comparisonLine(result),
+    ...(result.guessed ? [text(small(COPY.guessed))] : []),
     ...(correct
       ? []
       : note?.length
@@ -239,13 +310,7 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
     ...section("Working", result.summary),
     ...(result.examTip?.length ? section("Exam tip", result.examTip) : []),
   ];
-  const end = [
-    buttons(
-      ...(result.actions.includes("report") ? [reportButton(cardRef)] : []),
-      finishButton(cardRef),
-    ),
-    ...allowanceLine(result),
-  ];
+  const end = [resultButtons(result), ...allowanceLine(result)];
   const accent = correct ? GREEN : GREY;
   const top: Block[] = card ? [...markChoices(card.question, result), { type: "rule" }] : [];
 
@@ -262,59 +327,77 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
 
 /* ------------------------------- controls ------------------------------- */
 
-const verbOf = (id: string) => parseId(id)?.verb;
-const hasButton = (block: Block | undefined, verb: Verb) =>
-  block?.type === "buttons" && block.buttons.some((button) => verbOf(button.id) === verb);
-const isControl = (block: Block) => block.type === "buttons" || block.type === "menu";
-const isAnswerable = (view: View) => view.blocks.some((block) => hasButton(block, "answer"));
+const idOf = (button: Button) => (button.id === undefined ? null : parseId(button.id));
+const isVerb = (button: Button, ...verbs: Verb[]) =>
+  verbs.some((verb) => idOf(button)?.verb === verb);
+const isAnswerable = (view: View) =>
+  view.blocks.some(
+    (block) => block.type === "buttons" && block.buttons.some((button) => isVerb(button, "answer")),
+  );
 
-/** The row of buttons with Report on it becomes the menu. */
-export function openReport(view: View, ref: string): View {
+/** Changes the row that has one of these buttons on it, and nothing else. */
+function changeRow(view: View, verbs: Verb[], change: (row: Button[]) => Block[]): View {
   return {
     ...view,
-    blocks: view.blocks.flatMap((block): Block[] =>
-      hasButton(block, "report")
-        ? [
-            {
-              type: "menu",
-              id: makeId("reportPick", ref),
-              placeholder: COPY.reportPlaceholder,
-              options: REPORT_TYPES.map((value) => ({ value, label: REPORT_LABELS[value] })),
-            },
-            buttons({ id: makeId("reportCancel", ref), label: "Cancel" }),
-          ]
+    blocks: view.blocks.flatMap((block) =>
+      block.type === "buttons" && block.buttons.some((button) => isVerb(button, ...verbs))
+        ? change(block.buttons)
         : [block],
     ),
   };
 }
 
-function replaceMenu(view: View, replacement: Block[]): View {
-  return {
-    ...view,
-    blocks: view.blocks.flatMap((block): Block[] => {
-      if (block.type === "menu") return replacement;
-      return hasButton(block, "reportCancel") ? [] : [block];
-    }),
-  };
-}
+const swap = (row: Button[], verb: Verb, ...replacement: Button[]) =>
+  row.flatMap((button) => (isVerb(button, verb) ? replacement : [button]));
 
-export const closeReport = (view: View, ref: string): View =>
-  replaceMenu(view, [
-    isAnswerable(view) ? buttons(reportButton(ref)) : buttons(reportButton(ref), finishButton(ref)),
+/** The menu opens above the buttons, which stay, and Report becomes Cancel. */
+export const openReport = (view: View, ref: string): View =>
+  changeRow(view, ["report"], (row) => [
+    {
+      type: "menu",
+      id: makeId("reportPick", ref),
+      placeholder: COPY.reportPlaceholder,
+      options: REPORT_TYPES.map((value) => ({ value, label: REPORT_LABELS[value] })),
+    },
+    buttons(...swap(row, "report", { id: makeId("reportCancel", ref), label: "Cancel" })),
   ]);
 
-export const reported = (view: View, ref: string): View =>
-  replaceMenu(
-    view,
-    isAnswerable(view)
-      ? [text(small(COPY.reportedUnanswered))]
-      : [text(small(COPY.reportedAnswered)), buttons(finishButton(ref))],
-  );
+const withoutMenu = (view: View): View => ({
+  ...view,
+  blocks: view.blocks.filter(({ type }) => type !== "menu"),
+});
+
+export const closeReport = (view: View, ref: string): View =>
+  changeRow(withoutMenu(view), ["reportCancel"], (row) => [
+    buttons(...swap(row, "reportCancel", reportButton(ref))),
+  ]);
+
+export const reported = (view: View): View =>
+  changeRow(withoutMenu(view), ["reportCancel"], (row) => {
+    const left = swap(row, "reportCancel");
+    return [
+      text(small(isAnswerable(view) ? COPY.reportedUnanswered : COPY.reportedAnswered)),
+      ...(left.length ? [buttons(...left)] : []),
+    ];
+  });
+
+const FORWARD: Verb[] = ["retry", "guessed", "check", "practice"];
+
+/** A result once its way forward has been taken. */
+export const movedOn = (view: View, line?: string, finish?: Button): View =>
+  changeRow(view, FORWARD, (row) => {
+    const left = row.filter((button) => !isVerb(button, ...FORWARD));
+    return [
+      ...(line ? [text(line)] : []),
+      buttons(...(finish ? swap(left, "finish", finish) : left)),
+    ];
+  });
 
 /** Everything stays readable. Only the buttons go. */
-export function finished(view: View): View {
+export function finished(view: View, extra: string): View {
+  const isControl = (block: Block) => block.type === "buttons" || block.type === "menu";
   const at = view.blocks.findIndex(isControl);
-  const done = text(small(COPY.done));
+  const done = text(small(doneLine(extra)));
   return {
     ...view,
     blocks: view.blocks.flatMap((block, index) => {
@@ -336,23 +419,86 @@ export const notice = (body: string, ...row: Button[]): View => ({
   blocks: [text(body), ...(row.length ? [buttons(...row)] : [])],
 });
 
+const webAndDone = (continuation?: Continuation) => [
+  ...(continuation ? [webButton(continuation)] : []),
+  doneButton,
+];
+
 export const problemNotice = (problem: Problem): View => {
   if (NEEDS_FRESH_CARD.has(problem.reason)) return notice(problemText(problem), freshButton);
   if (problem.reason === "DAILY_LIMIT") {
-    return notice(problemText(problem), finishButton(undefined, "Done"));
+    return notice(problemText(problem), ...webAndDone(problem.continuation));
   }
   return notice(problemText(problem));
 };
 
 export const expiredNotice = () => problemNotice({ reason: "CARD_NOT_FOUND" });
-export const noStockNotice = () => notice(COPY.noStock, finishButton(undefined, "Done"));
+export const noStockNotice = (continuation?: Continuation) =>
+  notice(COPY.noStock, ...webAndDone(continuation));
+export const noMatchNotice = () => notice(COPY.noMatch, doneButton);
 export const checkingNotice = () => notice(small(COPY.checking));
 export const answerFailedNotice = (ref: string, letter: Letter) =>
   notice(COPY.answerFailed(letter), tryAgainButton(ref, letter));
 export const resultFailedNotice = (ref: string) =>
   notice(COPY.resultFailed, { id: makeId("myResult", ref), label: "Try again", primary: true });
-export const cardFailedNotice = () =>
-  notice(COPY.cardFailed, { ...freshButton, label: "Try again" });
+export const cardFailedNotice = (retry: "fresh" | "check" | "practice" = "fresh") =>
+  notice(COPY.cardFailed, { id: makeId(retry), label: "Try again", primary: true });
+
+/** The same words on day 3 and on day 30. Nothing says how long they were away. */
+export const checkOffer = ({ topic, metAt }: DueCheck): View =>
+  notice(COPY.checkReady(topic, metAt), checkButton(topic), {
+    id: makeId("practice"),
+    label: "Something new",
+  });
+
+/* ----------------------------- /me and /forget ----------------------------- */
+
+/** What a student can see about themselves. Nobody else's numbers are here. */
+export function mePanel({ allowance, dueCheck, openCard, recent }: Me): View {
+  const openable = recent.filter(({ withdrawn }) => !withdrawn);
+  const history = recent.map(
+    (result) => `${plain(historyEntry(result))} · ${timestamp(result.answeredAt, "R")}`,
+  );
+  return {
+    blocks: [
+      text(`${COPY.me}\n${allowanceNow(allowance)}`),
+      ...(dueCheck ? [text(COPY.checkReady(dueCheck.topic, dueCheck.metAt))] : []),
+      text(history.join("\n") || COPY.noHistory),
+      ...(openable.length
+        ? [
+            {
+              type: "menu",
+              id: makeId("openResult"),
+              placeholder: COPY.openResult,
+              options: openable.map((result) => ({
+                value: result.cardRef,
+                label: `${historyEntry(result)} · ${ago(result.answeredAt)}`,
+              })),
+            } satisfies Block,
+          ]
+        : []),
+      buttons(
+        ...(dueCheck ? [checkButton(dueCheck.topic)] : []),
+        ...(openCard
+          ? [{ id: makeId("practice"), label: "Continue your question", primary: !dueCheck }]
+          : []),
+        doneButton,
+      ),
+      foot(COPY.meFoot),
+    ],
+  };
+}
+
+export const meFailedNotice = () =>
+  notice(COPY.meFailed, { id: makeId("me"), label: "Try again", primary: true });
+
+const forgetButton = (label: string): Button => ({ id: makeId("forget"), label, danger: true });
+export const forgetQuestion = () =>
+  notice(COPY.forgetAsk, forgetButton("Delete my records"), {
+    id: makeId("keep"),
+    label: "Keep them",
+  });
+export const forgetFailedNotice = () => notice(COPY.forgetFailed, forgetButton("Try again"));
 
 /* --------------------------------- host --------------------------------- */
 
@@ -410,7 +556,7 @@ export function cardRefOf(view: View): string | null {
   for (const block of view.blocks) {
     if (block.type !== "buttons") continue;
     for (const button of block.buttons) {
-      const id = parseId(button.id);
+      const id = idOf(button);
       if (id?.verb === "answer" || id?.verb === "myResult") return id.ref;
     }
   }

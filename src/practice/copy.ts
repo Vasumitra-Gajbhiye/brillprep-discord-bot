@@ -1,6 +1,6 @@
 /** Every word a student or host reads. */
-import type { Problem, ReportType } from "../api/contract";
-import { timestamp } from "../discord/text";
+import type { Allowance, Problem, RecentResult, ReportType } from "../api/contract";
+import { escapeMarkdown as plain, timestamp } from "../discord/text";
 
 export const REPORT_LABELS: Record<ReportType, string> = {
   INCORRECT_ANSWER: "The answer seems wrong",
@@ -19,18 +19,43 @@ export const COPY = {
   reportedUnanswered: "Reported. A reviewer will check it. You can still answer.",
   reportFailed: "**Couldn't send that just now.** Press Report to try again.",
   done: "Done for now.",
+  doneCheckBooked: (topic: string, from: string) =>
+    `Done for now. A fresh ${plain(topic)} check will be ready from ${timestamp(from, "D")}. No reminders. It will be here when you open practice.`,
+  doneCheckReady: (topic: string) =>
+    `Done for now. Your ${plain(topic)} check is ready whenever you want it.`,
   resumed: "You still have this one open.",
   noStock:
     "**That's every question we have ready right now.** New ones are being reviewed. This isn't a limit, and nothing was used up.",
+  noMatch:
+    "**No more questions on this idea right now.** This isn't a limit, and nothing was used up.",
+  guessed: "Marked as a guess. Only you can see that.",
+  afterGuess: "Thanks for saying. Here's one more on the same idea.",
+  overcameToday: "Earlier this caught you out. This time you got it, on a new question.",
+  overcame: (missedAt: string) =>
+    `This caught you out on ${timestamp(missedAt, "D")}. This time you got it, on a new question.`,
+  checkReady: (topic: string, metAt: string) =>
+    `**Your ${plain(topic)} check is ready.** One new question on something you met ${timestamp(metAt, "R")}. It's free and doesn't use today's questions.`,
   cardFailed: "**Couldn't get a question just now.** Nothing was used up.",
   resultFailed: "**Couldn't open your result just now.** It's still saved.",
   answerFailed: (letter: string) =>
     `**Couldn't check that just now.** Your answer, ${letter}, is safe to send again. It won't be counted twice.`,
   withdrawnCard: "**We've withdrawn this question to check it.**",
 
+  me: "**Your practice**",
+  noHistory: "Nothing here yet. Your results will be here once you answer a question.",
+  openResult: "Open a result",
+  meFoot: "Only you can see this · /forget deletes your practice records",
+  meFailed: "**Couldn't open your practice just now.** Nothing was lost.",
+  forgetAsk:
+    "**Delete your practice records?** This deletes your answers, results and today's count, for every server. Reports you sent stay, without anything that links them to you. This can't be undone.",
+  forgotten: "**Your practice records are deleted.** If you practise again, you'll start fresh.",
+  kept: "Nothing was deleted.",
+  forgetFailed:
+    "**Couldn't confirm that just now.** Your records may still be there. It's safe to try again.",
+
   preview: "**Preview.** Nobody else sees anything until you post.",
   posted: (channel: string) =>
-    `**Posted to ${channel}.** Students answer privately. You can't see who chose what.`,
+    `**Posted to ${channel}.** Students answer privately. You can't see who chose what.\nTo talk it through, start a thread on the question and put the working in spoilers.`,
   closed: "**Closed.** Students who answered can still open their own result.",
   closedWithdrawn: "**Closed.** This question was withdrawn, so its results are hidden too.",
   closedNotUpdated: (channel: string) =>
@@ -44,6 +69,26 @@ export const COPY = {
   onlyQuestion: "This is the only question ready to post.",
   notACard: "**That isn't a BrillPrep question you can close.**",
 } as const;
+
+const more = (resetsAt: string) => ` · more at ${timestamp(resetsAt, "t")}`;
+
+/** Under an answer that used one of today's questions. */
+export const allowanceAfter = ({ limit, remaining, resetsAt }: Allowance) =>
+  (remaining > 0 ? `${remaining} of ${limit} left today` : "That was today's last one") +
+  more(resetsAt);
+
+export const allowanceNow = ({ limit, remaining, resetsAt }: Allowance) =>
+  (remaining > 0 ? `${remaining} of ${limit} left today` : `You've done today's ${limit}`) +
+  more(resetsAt);
+
+/** One answer in a student's history: "Motion · Correct". */
+export function historyEntry(result: RecentResult): string {
+  // "9702 · Paper 1 practice · Motion" ends with the topic.
+  const topic = result.label?.split(" · ").at(-1);
+  if (result.withdrawn || !topic) return "Withdrawn";
+  const right = result.guessed ? "Correct, marked as a guess" : "Correct";
+  return `${topic} · ${result.correct ? right : "Not quite"}`;
+}
 
 /** Why something didn't work, what it cost the student, and what to do next. */
 export function problemText(problem: Problem): string {
@@ -69,10 +114,10 @@ export function problemText(problem: Problem): string {
     case "TOO_FAST":
       return "**One moment.** Try that again in a few seconds.";
     case "DAILY_LIMIT": {
-      const more = problem.resetsAt
+      const unlock = problem.resetsAt
         ? ` More questions unlock at ${timestamp(problem.resetsAt, "t")}.`
         : "";
-      return `**You've done today's ${problem.limit ?? "questions"}.** Your worked answers are above.${more}`;
+      return `**You've done today's ${problem.limit ?? "questions"}.** Your worked answers are above.${unlock}`;
     }
     case "UNAVAILABLE":
     case "FAILED":
