@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createPracticeApi } from "../src/api/client";
-import { errors, FakeService, requests, responses, type Fault } from "./support/fake-service";
+import {
+  errors,
+  FakeService,
+  lesson,
+  progress,
+  requests,
+  responses,
+  type Fault,
+} from "./support/fake-service";
 
 const REF = "Syn0LeadTram0000000001";
 const student = {
@@ -73,6 +81,58 @@ for (const fault of ["timeout", "html", "wrongShape", "serverError"] as const) {
     assert.equal(new Set(always.service.calls.map(({ body }) => JSON.stringify(body))).size, 1);
   });
 }
+
+test("a glance at their practice is tried once", async () => {
+  const { service, api } = setup("timeout");
+  assert.equal((await api.glance(student)).ok, false);
+  assert.equal(service.calls.length, 1);
+  assert.equal((await api.glance(student)).ok, true);
+});
+
+test("every example of a result, a card and /me can be read, with its extras", async () => {
+  const { service, api } = setup();
+  const send = (body: unknown) => service.faults.push({ status: 200, body });
+  for (const example of Object.values({ ...responses, ...progress, ...lesson })) {
+    if (!("data" in example)) continue;
+    const { data } = example;
+    if ("result" in data) {
+      send(example);
+      const read = await api.answer(student, REF, "B");
+      assert.ok(read.ok);
+      const sent = data.result as Record<string, unknown>;
+      for (const extra of ["guessed", "comparison", "bookedCheck", "dueCheck", "continuation"]) {
+        assert.deepEqual((read.data.result as Record<string, unknown>)[extra], sent[extra], extra);
+      }
+    } else if ("recent" in data) {
+      send(example);
+      assert.ok((await api.me(student)).ok);
+    } else if ("stock" in data) {
+      send(example);
+      assert.ok((await api.next(student, { intent: "practice" })).ok);
+    }
+  }
+  assert.equal(service.faults.length, 0);
+});
+
+test("an extra that can't be read is left out, not the result with it", async () => {
+  const { result } = lesson.challengeOnceTheCheckIsDue.data;
+  const broken = {
+    ...result,
+    guessed: "yes",
+    comparison: {},
+    bookedCheck: { topic: "", from: "soon" },
+    dueCheck: null,
+    continuation: { label: "x".repeat(81), url: "https://example.test" },
+  };
+  const { api } = setup({ status: 200, body: { data: { result: broken } } });
+  const read = await api.answer(student, REF, "B");
+  assert.ok(read.ok);
+  const { guessed, comparison, bookedCheck, dueCheck, continuation } = read.data.result;
+  assert.deepEqual(
+    [guessed, comparison, bookedCheck, dueCheck, continuation],
+    Array(5).fill(undefined),
+  );
+});
 
 test("asked to slow down: waits as long as it was told, once", async () => {
   const { service, api } = setup("rateLimited", "rateLimited");

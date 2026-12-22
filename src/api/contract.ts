@@ -44,6 +44,27 @@ const card = z.object({
 });
 export type Card = z.infer<typeof card>;
 
+const allowance = z.object({ limit: z.number(), remaining: z.number(), resetsAt: time });
+export type Allowance = z.infer<typeof allowance>;
+
+/** An extra that can't be read is left out. It never costs a student their result. */
+const extra = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
+
+/** Written to follow "your" or "a fresh", such as "motion". */
+const topic = z.string().min(1).max(60);
+
+const bookedCheck = z.object({ topic, from: time });
+export type BookedCheck = z.infer<typeof bookedCheck>;
+
+const dueCheck = z.object({ topic, metAt: time });
+export type DueCheck = z.infer<typeof dueCheck>;
+
+const continuation = z.object({
+  label: z.string().min(1).max(80),
+  url: z.url({ protocol: /^https$/ }).max(512),
+});
+export type Continuation = z.infer<typeof continuation>;
+
 const result = z.object({
   cardRef: ref,
   correct: z.boolean(),
@@ -57,24 +78,53 @@ const result = z.object({
   examTip: z.array(line).nullable(),
   // Any action this version doesn't know is ignored when the result is drawn.
   actions: z.array(z.string()),
-  allowance: z
-    .object({
-      limit: z.number(),
-      remaining: z.number(),
-      counted: z.boolean(),
-      resetsAt: time,
-    })
-    .optional(),
+  allowance: allowance.extend({ counted: z.boolean() }).optional(),
+  /** They said it was a guess. */
+  guessed: extra(z.literal(true)),
+  /** They missed this idea before, then got it right here. */
+  comparison: extra(z.object({ missedAt: time })),
+  /** The check this lesson has booked, whether or not it is ready yet. */
+  bookedCheck: extra(bookedCheck),
+  /** Sent with the `check` action. */
+  dueCheck: extra(dueCheck),
+  /** Sent with the `web` action. */
+  continuation: extra(continuation),
 });
 export type Result = z.infer<typeof result>;
 
-export const cardData = z.object({ card: card.nullable() });
+export const cardData = z.object({ card: card.nullable(), continuation: extra(continuation) });
 export const cardStateData = z.object({
   card: card.nullable(),
   state: z.enum(["preview", "open", "closed"]),
 });
 export const resultData = z.object({ result });
 export const reportData = z.object({ received: z.literal(true) });
+export const nextData = z.object({
+  card: card.nullable(),
+  bookedCheck: extra(bookedCheck),
+  continuation: extra(continuation),
+});
+
+const recentResult = z.object({
+  cardRef: ref,
+  answeredAt: time,
+  withdrawn: z.boolean(),
+  // Left out once a question is withdrawn.
+  label: z.string().optional(),
+  correct: z.boolean().optional(),
+  guessed: extra(z.literal(true)),
+});
+export type RecentResult = z.infer<typeof recentResult>;
+
+export const meData = z.object({
+  allowance,
+  openCard: z.object({ ref }).nullable(),
+  recent: z.array(recentResult),
+  dueCheck: extra(dueCheck),
+});
+export type Me = z.infer<typeof meData>;
+
+export const forgetData = z.object({ forgotten: z.literal(true) });
 
 export const KNOWN_REASONS = [
   "SCOPE_NOT_ALLOWED",
@@ -99,6 +149,7 @@ export const errorBody = z.object({
         limit: z.number().optional(),
         resetsAt: time.optional(),
         retryAfterSeconds: z.number().optional(),
+        continuation: extra(continuation),
       })
       .optional(),
     requestId: z.string().optional(),
@@ -114,4 +165,5 @@ export type Problem = {
   reason: (typeof KNOWN_REASONS)[number] | "UNAVAILABLE" | "FAILED";
   limit?: number;
   resetsAt?: string;
+  continuation?: Continuation;
 };

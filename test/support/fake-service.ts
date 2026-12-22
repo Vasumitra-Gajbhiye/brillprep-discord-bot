@@ -1,5 +1,7 @@
-/** Answers the bot the way the contract says, using the synthetic fixture. */
+/** Answers the bot the way the contract says, using the synthetic fixtures. */
 import fixture from "../fixtures/contract-v1.json";
+import phase4 from "../fixtures/phase-4-examples.json";
+import phase5 from "../fixtures/phase-5-examples.json";
 
 type Json = Record<string, unknown>;
 type Request = {
@@ -12,6 +14,8 @@ type Request = {
   messageId?: string;
   selected?: string;
   type?: string;
+  intent?: "retry" | "check" | "practice";
+  guessed?: true;
 };
 export type ServiceCall = { path: string; body: Request; headers: Headers };
 type Reply = { status: number; body: unknown };
@@ -20,6 +24,12 @@ export const { responses, errors, requests } = fixture;
 export const LEAD = responses.sharedPreview.data.card;
 export const GRAPH = responses.retryCard.data.card;
 export const CABLE_CAR = responses.checkCard.data.card;
+
+/** What the service sends since `/me`, `/forget` and `/next` were added. */
+export const progress = phase4.responses;
+export const lesson = phase5.responses;
+export const lessonRequests = { ...phase4.requests, ...phase5.requests };
+export const RETRY = lesson.retryCard.data.card;
 
 /** Written for these tests. The fixture has a graph card but no result for it. */
 export const GRAPH_RESULT = {
@@ -53,6 +63,8 @@ const onTheWire = (body: unknown): unknown =>
     ),
   );
 
+const NO_MATCH = { card: null, stock: "empty" };
+
 export type ErrorName = keyof typeof errors;
 export type Fault = ErrorName | "timeout" | "html" | "wrongShape" | "serverError" | Reply;
 
@@ -71,6 +83,12 @@ export class FakeService {
   private open = () => {};
   readonly state = new Map<string, "preview" | "open" | "closed">();
   withdrawn = false;
+  /** What `/me` says. */
+  me: Json = progress.meNewStudent.data;
+  /** What `/next` gives for a retry or a check. */
+  matched: { retry: Json; check: Json } = { retry: lesson.retryCard.data, check: NO_MATCH };
+  /** Results for a card, in place of the ones below. */
+  readonly results = new Map<string, Json>();
   private readonly answers = new Map<string, string>();
   private readonly waits: number[] = [];
 
@@ -129,7 +147,15 @@ export class FakeService {
     const ok = (data: unknown): Reply => ({ status: 200, body: { data } });
     const ref = body.cardRef ?? "";
 
-    if (path === "/cards") {
+    if (path === "/me") return ok(this.me);
+    if (path === "/forget") return ok(progress.forgotten.data);
+    if (path === "/next" && body.intent !== "practice") {
+      const reply = this.matched[body.intent!];
+      const card = reply.card as Json | null;
+      if (card) this.state.set(card.ref as string, "open");
+      return ok(reply);
+    }
+    if (path === "/cards" || path === "/next") {
       const stock = body.mode === "shared" ? this.sharedStock : this.privateStock;
       // Move on through the stock, and stay on the last one.
       const card = stock.length > 1 ? stock.shift()! : stock[0]!;
@@ -159,6 +185,8 @@ export class FakeService {
   }
 
   private result(ref: string, selected: string): Json {
+    const special = this.results.get(ref);
+    if (special) return special;
     if (ref === GRAPH.ref) {
       const correct = selected === GRAPH_RESULT.answer;
       const note = selected === "C" ? GRAPH_RESULT.note : null;
