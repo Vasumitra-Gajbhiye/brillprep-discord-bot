@@ -186,7 +186,7 @@ const REQUESTS_PER_SECOND = 500;
  * A student's private reply keeps waiting, because it can still arrive.
  */
 const POST_WAIT_MS = 10_000;
-const giveUpPosting = ({ route, retryAfter }: RateLimitData) =>
+export const giveUpPosting = ({ route, retryAfter }: RateLimitData) =>
   route.startsWith("/channels/") && retryAfter > POST_WAIT_MS;
 
 export type BotDeps = Omit<Deps, "note"> & { tally: Tally };

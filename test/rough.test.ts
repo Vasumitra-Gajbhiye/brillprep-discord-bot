@@ -1,6 +1,7 @@
 /** A busy channel, a slow or strict Discord, and restarts. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { giveUpPosting } from "../src/bot";
 import { buttonsOn, wordsOn, type Person } from "./support/fake-discord";
 import { createWorld } from "./support/world";
 
@@ -85,6 +86,14 @@ test("a question never turns up long after the host pressed Post", async () => {
   assert.equal(discord.messages.filter(({ onlyFor }) => onlyFor === null).length, 0);
   const { post_failed, discord_waits } = await totals();
   assert.deepEqual([post_failed, discord_waits], [1, 1]);
+});
+
+test("only a post gives up on a long wait, and never a student's reply", () => {
+  const gives = (route: string, retryAfter: number) =>
+    giveUpPosting({ route, retryAfter } as Parameters<typeof giveUpPosting>[0]);
+  assert.equal(gives("/channels/:id/messages", 10_001), true);
+  assert.equal(gives("/channels/:id/messages", 10_000), false);
+  assert.equal(gives("/webhooks/:id/:token", 600_000), false);
 });
 
 test("a short wait only delays the post", async () => {

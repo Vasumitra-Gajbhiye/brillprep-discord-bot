@@ -16,6 +16,7 @@ const stop = run(createBot({ api, config, log, tally }), config.discordToken, {
   tally,
   log,
   fail: () => (process.exitCode = 1),
+  endWithin: (ms) => void setTimeout(() => process.exit(), ms).unref(),
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => void stop());

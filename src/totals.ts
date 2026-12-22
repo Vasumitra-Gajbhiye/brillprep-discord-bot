@@ -136,7 +136,7 @@ export function watched(api: PracticeApi, note: (total: Total) => void): Practic
     privateCard: watch(api.privateCard, () => "no_stock"),
     previewCard: watch(api.previewCard, () => "no_stock"),
     openCard: watch(api.openCard),
-    attachMessage: watch(api.attachMessage),
+    // Not attachMessage: the question is up by then, and the host reads "Posted".
     closeCard: watch(api.closeCard),
     answer: watch(api.answer),
     result: watch(api.result),
@@ -144,5 +144,10 @@ export function watched(api: PracticeApi, note: (total: Total) => void): Practic
     next: watch(api.next, (_who, { intent }) => (intent === "practice" ? "no_stock" : "no_match")),
     me: watch(api.me),
     forget: watch(api.forget),
+    // Practice goes on without a glance, so one that fails isn't a failure.
+    glance: (who) => {
+      note("replies");
+      return api.glance(who);
+    },
   };
 }

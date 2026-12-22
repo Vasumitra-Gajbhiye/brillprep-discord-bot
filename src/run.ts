@@ -1,4 +1,4 @@
-import { Events, type Client } from "discord.js";
+import { Events, Status, type Client } from "discord.js";
 import type { PracticeApi } from "./api/client";
 import { describeError, type Log } from "./log";
 import { sendEveryMinute, type Tally } from "./totals";
@@ -9,14 +9,26 @@ type Deps = {
   log: Log;
   /** Marks the process as failed, so whatever runs it starts it again. */
   fail: () => void;
+  /** Ends the process if it is still there after `ms`. */
+  endWithin: (ms: number) => void;
 };
 
-/** Connects the bot, and returns how to stop it. */
-export function run(client: Client, token: string, { api, tally, log, fail }: Deps) {
-  const totals = sendEveryMinute(tally, { api, isOnline: () => client.isReady() });
+/** Docker kills a container 10 seconds after asking it to stop. */
+const STOP_MS = 8_000;
 
-  /** Replies already under way finish by themselves. Nothing new arrives. */
+/** `client.isReady()` stays true after the first connection, even once it drops. */
+const isOnline = ({ ws }: Client) => ws.shards.some(({ status }) => status === Status.Ready);
+
+/** Connects the bot, and returns how to stop it. */
+export function run(client: Client, token: string, { api, tally, log, fail, endWithin }: Deps) {
+  const totals = sendEveryMinute(tally, { api, isOnline: () => isOnline(client) });
+
+  /**
+   * Replies already under way finish by themselves, and nothing new arrives.
+   * One that Discord is holding back can't keep the next copy from starting.
+   */
   const stop = async (): Promise<void> => {
+    endWithin(STOP_MS);
     await client.destroy();
     await totals.stop();
   };

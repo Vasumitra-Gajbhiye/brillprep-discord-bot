@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PermissionFlagsBits } from "discord.js";
 import { createTally, sendEveryMinute, type DayTotals } from "../src/totals";
-import { buttonsOn, CHANNEL, GUILD } from "./support/fake-discord";
+import { buttonsOn, CHANNEL, GUILD, linksOn, wordsOn } from "./support/fake-discord";
 import { errors, lesson, LEAD, RETRY, type Fault } from "./support/fake-service";
 import { createWorld } from "./support/world";
 
@@ -107,6 +107,29 @@ test("no stock, no match and each place the website link shows are told apart", 
   assert.equal((await totals()).no_match, 1);
 });
 
+test("a website link that isn't offered isn't counted as shown", async () => {
+  const { service, maya, post, totals } = createWorld();
+  const result = { ...lesson.solvedRetry.data.result, actions: ["finish"], continuation: LINK };
+  const card = await post();
+  service.faults.push({ status: 200, body: { data: { result } } });
+  assert.deepEqual(linksOn(await maya.press(card, "B")), []);
+  assert.equal((await totals()).link_after_retry, undefined);
+});
+
+test("an offered check is a reply, and a post that worked isn't a failure", async () => {
+  const { discord, service, sam, maya, totals } = createWorld();
+  const { dueCheck } = lesson.challengeOnceTheCheckIsDue.data.result;
+  service.faults.push({ status: 200, body: { data: { ...service.me, dueCheck } } });
+  assert.match(wordsOn(await maya.command("physics")), /check is ready/);
+  assert.deepEqual(await totals(), { replies: 1 });
+
+  const preview = await sam.command("challenge");
+  service.faultFor = (_path, { action }) => (action === "attach" ? "serverError" : undefined);
+  await sam.press(preview, "Post to #physics-p1");
+  assert.ok(discord.messages.some(({ onlyFor }) => onlyFor === null));
+  assert.deepEqual(await totals(), { replies: 3 });
+});
+
 test("a reply is slow when it takes more than two seconds", async () => {
   const { service, clock, maya, totals } = createWorld();
   const card = await maya.command("physics");
@@ -183,6 +206,7 @@ test("an outage loses nothing, and a finished day is sent until it arrives", asy
   down();
   await tally.send(api);
   now += 2 * 60_000;
+  await tally.send(api);
   tally.add("replies");
   back();
   await tally.send(api);
