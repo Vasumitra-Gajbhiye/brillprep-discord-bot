@@ -200,6 +200,11 @@ export class FakeDiscord {
   private active = 0;
   private clients: Client[] = [];
 
+  /** Two servers need different places, and IDs that never meet. */
+  constructor(private readonly place = { guild: GUILD, channel: CHANNEL, firstId: 0 }) {
+    this.sequence = place.firstId;
+  }
+
   /** What the bot may do in the channel. */
   permissions =
     PermissionFlagsBits.ViewChannel |
@@ -243,16 +248,17 @@ export class FakeDiscord {
   /** `alongside` keeps the bot that is already connected, as a rolling restart does. */
   connect(client: Client, { cached = true, alongside = false } = {}): void {
     this.clients = alongside ? [...this.clients, client] : [client];
+    const { guild, channel } = this.place;
     client.rest.setToken("fake-token");
     if (!cached) return;
     const guilds = client.guilds as unknown as { _add(data: object): void };
     guilds._add({
-      id: GUILD,
+      id: guild,
       name: "Test server",
       owner_id: "1",
-      channels: [{ id: CHANNEL, type: 0, name: "physics-p1", guild_id: GUILD }],
+      channels: [{ id: channel, type: 0, name: "physics-p1", guild_id: guild }],
       roles: [
-        { id: GUILD, name: "@everyone", permissions: "0" },
+        { id: guild, name: "@everyone", permissions: "0" },
         { id: HOST_ROLE, name: "Host", permissions: "0" },
       ],
     });
@@ -378,6 +384,7 @@ export class FakeDiscord {
     data: object,
     about: { source?: Message; command?: string; guild?: boolean; expired?: boolean },
   ): void {
+    const { guild, channel } = this.place;
     const id = this.nextId("9");
     const token = `token-${id}`;
     if (!about.expired) {
@@ -398,8 +405,8 @@ export class FakeDiscord {
       type,
       application_id: APP,
       version: 1,
-      channel_id: CHANNEL,
-      channel: { id: CHANNEL, type: 0, name: "physics-p1", guild_id: GUILD },
+      channel_id: channel,
+      channel: { id: channel, type: 0, name: "physics-p1", guild_id: guild },
       app_permissions: String(this.permissions),
       locale: "en-GB",
       entitlements: [],
@@ -407,7 +414,7 @@ export class FakeDiscord {
       attachment_size_limit: 0,
       ...(inGuild
         ? {
-            guild_id: GUILD,
+            guild_id: guild,
             member: {
               user: person,
               roles: user.roles,
@@ -416,7 +423,7 @@ export class FakeDiscord {
               flags: 0,
             },
           }
-        : { user: person, channel: { id: CHANNEL, type: 1 } }),
+        : { user: person, channel: { id: channel, type: 1 } }),
       ...(about.source ? { message: asSentBack(about.source) } : {}),
       data,
     };
