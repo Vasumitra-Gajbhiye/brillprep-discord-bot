@@ -22,7 +22,7 @@ The bot holds no questions, answers or records. It asks the BrillPrep API for a 
 | `/challenge`          | Hosts    | Preview a question, then post it, swap it or cancel |
 | **Apps → Close card** | Hosts    | Close a posted card from its own message menu       |
 
-`/challenge` and **Close card** start visible only to people with Manage Server. To let a host role use them, open **Server Settings → Integrations**, choose the bot and add the role to each command. The API makes its own check of who is a host.
+`/challenge` and **Close card** start visible only to people with Manage Server. To let a host role use them, open **Server Settings → Integrations**, choose the bot and add the role to each command. The API makes its own check: only a host role it knows can post, even for someone with Manage Server. Anyone with Manage Server can still close a card.
 
 ## Set up
 
@@ -42,7 +42,22 @@ cp .env.example .env
 | `MESSAGE_FORMAT`      | Optional             | `layout` (default) or `embed`. An embed puts pictures after the options                     |
 | `PRIVATE_RESULT`      | Optional             | `replace` (default) turns a private card into its result. `below` sends it as a new message |
 
-The bot needs **View Channel** and **Send Messages** where hosts post, and **Embed Links** when it uses embeds. It asks for the `Guilds` intent only and never reads messages.
+The bot needs **View Channel** and **Send Messages** where hosts post, and **Embed Links** when it uses embeds. It asks for the `Guilds` intent only and never reads messages. Don't give it Administrator or any other permission.
+
+## Where it works
+
+The API holds the list of servers and channels, and refuses everything else, so adding the bot to another server does nothing. The API can also pause one server or all of them, and that takes effect on the next click. Turn off **Public Bot** in the Developer Portal so nobody else can add it.
+
+## Run it
+
+```bash
+docker build -t brillprep-discord-bot .
+docker run --env-file .env brillprep-discord-bot
+```
+
+**This connects to Discord.** The bot has no port. Run one copy. Two for a moment during a restart is fine, because Discord accepts only one reply to each click. It exits with an error if Discord refuses its token or ends the connection for good, so set it to restart.
+
+Each minute it sends the API totals for the day: minutes online, replies, and how many were slow, failed or refused. They say nothing about who, where or which question. The log has one JSON line for each problem, without Discord IDs, tokens or answers.
 
 ## Commands
 

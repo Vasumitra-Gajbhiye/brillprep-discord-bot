@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { z } from "zod";
 import { describeError, type Log } from "../log";
+import type { DayTotals } from "../totals";
 import {
   cardData,
   cardStateData,
@@ -11,6 +12,7 @@ import {
   nextData,
   reportData,
   resultData,
+  totalsData,
   type Letter,
   type Problem,
   type ReportType,
@@ -145,6 +147,9 @@ export function createPracticeApi(options: Options) {
     /** One try, for when the student is waiting for something else. */
     glance: async (who: Student) => (await attempt("/me", meData, who)).outcome,
     forget: (who: Student) => call("/forget", forgetData, who),
+    /** One try. The next minute's totals include these. */
+    totals: async (run: string, days: DayTotals[]) =>
+      (await attempt("/totals", totalsData, { run, days })).outcome,
   };
 }
 

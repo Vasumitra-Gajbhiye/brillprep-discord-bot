@@ -3,6 +3,7 @@ import { createPracticeApi } from "../../src/api/client";
 import { createBot } from "../../src/bot";
 import type { Config } from "../../src/config";
 import type { Log } from "../../src/log";
+import { createTally } from "../../src/totals";
 import { FakeDiscord, HOST_ROLE } from "./fake-discord";
 import { FakeService } from "./fake-service";
 
@@ -28,11 +29,29 @@ export function createWorld(
     fetch: (url, init) => discord.track(service.fetch(url, init)),
     sleep: service.sleep,
   });
-  const client = createBot(
-    { api, config: { messageFormat: "layout", privateResult: "replace", ...config }, log },
-    { rest: { makeRequest: discord.makeRequest, retries: 0 } },
-  );
-  discord.connect(client, { cached });
+  const clock = { now: Date.parse("2030-01-07T15:00:00Z") };
+  const tally = createTally({ now: () => clock.now });
+  const deps = {
+    api,
+    config: { messageFormat: "layout", privateResult: "replace", ...config } as const,
+    log,
+    tally,
+  };
+  /** Another copy of the bot, or the same one after a restart. */
+  const start = ({ alongside = false } = {}) => {
+    const client = createBot(deps, { rest: { makeRequest: discord.makeRequest, retries: 0 } });
+    discord.connect(client, { cached, alongside });
+    return client;
+  };
+  const client = start();
+
+  /** What has been counted today, once it reaches the service. */
+  const totals = async () => {
+    await tally.send(api);
+    return Object.fromEntries(
+      [...service.totals].map(([key, count]) => [key.split(" ")[2]!, count]),
+    );
+  };
 
   const maya = discord.person("100000000000000001");
   const leo = discord.person("100000000000000002");
@@ -47,7 +66,7 @@ export function createWorld(
     await sam.press(preview, `Post to #physics-p1`);
     return discord.messages.find(({ onlyFor }) => onlyFor === null)!;
   };
-  return { discord, service, logs, client, maya, leo, sam, post };
+  return { discord, service, logs, client, start, api, tally, clock, totals, maya, leo, sam, post };
 }
 
 export type World = ReturnType<typeof createWorld>;
