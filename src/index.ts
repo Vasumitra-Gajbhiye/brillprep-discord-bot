@@ -1,14 +1,20 @@
 import dotenv from "dotenv";
 import { Events } from "discord.js";
-import { client } from "./config/client";
+import { createPracticeApi } from "./api/client";
+import { createBot } from "./bot";
+import { loadConfig } from "./config";
+import { consoleLog as log, describeError } from "./log";
 
-import "./handlers/commandHandler";
-import "./handlers/interactionHandler";
+dotenv.config({ quiet: true });
 
-dotenv.config();
+const config = loadConfig(process.env);
+const client = createBot({ api: createPracticeApi({ ...config, log }), config, log });
 
-client.once(Events.ClientReady, (c) => {
-  console.log(`Logged in as ${c.user.tag}`);
+client.once(Events.ClientReady, () => log.info("ready"));
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => void client.destroy());
+}
+client.login(config.discordToken).catch((error: unknown) => {
+  log.error("login_failed", describeError(error));
+  process.exitCode = 1;
 });
-
-client.login(process.env.DISCORD_TOKEN);

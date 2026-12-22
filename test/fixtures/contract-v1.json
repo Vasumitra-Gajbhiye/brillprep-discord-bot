@@ -1,0 +1,645 @@
+{
+  "about": "Synthetic examples for the Discord contract v1. Written for tests and design. Not from the BrillPrep question library. Safe to copy into the public bot repo.",
+  "contract": "v1",
+  "answerKeys": {
+    "about": "Test-side only. A card payload must never contain these.",
+    "Syn0LeadTram0000000001": "C",
+    "Syn0RetryGraph00000002": "D",
+    "Syn0CheckVan0000000003": "B"
+  },
+  "requests": {
+    "createSharedCard": {
+      "path": "/api/discord/v1/cards",
+      "body": {
+        "interactionId": "900000000000000001",
+        "actor": {
+          "discordUserId": "100000000000000001",
+          "roleIds": ["400000000000000001"],
+          "canManageGuild": false
+        },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "mode": "shared"
+      }
+    },
+    "openCard": {
+      "path": "/api/discord/v1/cards/state",
+      "body": {
+        "interactionId": "900000000000000002",
+        "actor": {
+          "discordUserId": "100000000000000001",
+          "roleIds": ["400000000000000001"],
+          "canManageGuild": false
+        },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "cardRef": "Syn0LeadTram0000000001",
+        "action": "open"
+      }
+    },
+    "attachMessage": {
+      "path": "/api/discord/v1/cards/state",
+      "body": {
+        "interactionId": "900000000000000002",
+        "actor": {
+          "discordUserId": "100000000000000001",
+          "roleIds": ["400000000000000001"],
+          "canManageGuild": false
+        },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "cardRef": "Syn0LeadTram0000000001",
+        "action": "attach",
+        "messageId": "500000000000000001"
+      }
+    },
+    "answer": {
+      "path": "/api/discord/v1/answers",
+      "body": {
+        "interactionId": "900000000000000003",
+        "actor": {
+          "discordUserId": "100000000000000001"
+        },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "cardRef": "Syn0LeadTram0000000001",
+        "selected": "B"
+      }
+    },
+    "readResult": {
+      "path": "/api/discord/v1/results",
+      "body": {
+        "interactionId": "900000000000000004",
+        "actor": {
+          "discordUserId": "100000000000000001"
+        },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "cardRef": "Syn0LeadTram0000000001"
+      }
+    },
+    "report": {
+      "path": "/api/discord/v1/reports",
+      "body": {
+        "interactionId": "900000000000000005",
+        "actor": {
+          "discordUserId": "100000000000000001"
+        },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "cardRef": "Syn0LeadTram0000000001",
+        "type": "INCORRECT_ANSWER"
+      }
+    }
+  },
+  "responses": {
+    "sharedPreview": {
+      "data": {
+        "card": {
+          "ref": "Syn0LeadTram0000000001",
+          "kind": "shared",
+          "state": "preview",
+          "label": "9702 · Paper 1 practice · Motion",
+          "source": "BrillPrep Original",
+          "stem": [
+            {
+              "type": "text",
+              "text": "A tram slows down uniformly from 14 m s⁻¹ to 6 m s⁻¹ in 5.0 s."
+            },
+            {
+              "type": "text",
+              "text": "How far does it travel in this time?"
+            }
+          ],
+          "choices": [
+            {
+              "letter": "A",
+              "text": "20 m"
+            },
+            {
+              "letter": "B",
+              "text": "35 m"
+            },
+            {
+              "letter": "C",
+              "text": "50 m"
+            },
+            {
+              "letter": "D",
+              "text": "70 m"
+            }
+          ],
+          "expiresAt": "2030-01-10T15:00:00.000Z"
+        },
+        "stock": "available"
+      }
+    },
+    "sharedCard": {
+      "data": {
+        "card": {
+          "ref": "Syn0LeadTram0000000001",
+          "kind": "shared",
+          "state": "open",
+          "label": "9702 · Paper 1 practice · Motion",
+          "source": "BrillPrep Original",
+          "stem": [
+            {
+              "type": "text",
+              "text": "A tram slows down uniformly from 14 m s⁻¹ to 6 m s⁻¹ in 5.0 s."
+            },
+            {
+              "type": "text",
+              "text": "How far does it travel in this time?"
+            }
+          ],
+          "choices": [
+            {
+              "letter": "A",
+              "text": "20 m"
+            },
+            {
+              "letter": "B",
+              "text": "35 m"
+            },
+            {
+              "letter": "C",
+              "text": "50 m"
+            },
+            {
+              "letter": "D",
+              "text": "70 m"
+            }
+          ],
+          "expiresAt": "2030-01-10T15:00:00.000Z"
+        },
+        "stock": "available"
+      }
+    },
+    "retryCard": {
+      "data": {
+        "card": {
+          "ref": "Syn0RetryGraph00000002",
+          "kind": "private",
+          "state": "open",
+          "label": "9702 · Paper 1 practice · Motion",
+          "source": "BrillPrep Original",
+          "stem": [
+            {
+              "type": "text",
+              "text": "The graph shows how the velocity of a van changes over 6.0 s."
+            },
+            {
+              "type": "image",
+              "url": "https://example.test/fixtures/van-velocity-time.png",
+              "alt": "Velocity–time graph: a straight line from 4 m/s at 0 s to 10 m/s at 6.0 s.",
+              "width": 1200,
+              "height": 900
+            },
+            {
+              "type": "text",
+              "text": "How far does the van travel in the 6.0 s?"
+            }
+          ],
+          "choices": [
+            {
+              "letter": "A",
+              "text": "18 m"
+            },
+            {
+              "letter": "B",
+              "text": "24 m"
+            },
+            {
+              "letter": "C",
+              "text": "30 m"
+            },
+            {
+              "letter": "D",
+              "text": "42 m"
+            }
+          ],
+          "expiresAt": "2030-01-08T15:00:00.000Z"
+        },
+        "stock": "available"
+      }
+    },
+    "checkCard": {
+      "data": {
+        "card": {
+          "ref": "Syn0CheckVan0000000003",
+          "kind": "private",
+          "state": "open",
+          "label": "9702 · Paper 1 practice · Motion",
+          "source": "BrillPrep Original",
+          "stem": [
+            {
+              "type": "text",
+              "text": "A cable car speeds up uniformly. It covers 60 m in 5.0 s and is then moving at 16 m s⁻¹."
+            },
+            {
+              "type": "text",
+              "text": "What was its speed at the start of the 5.0 s?"
+            }
+          ],
+          "choices": [
+            {
+              "letter": "A",
+              "text": "4 m s⁻¹"
+            },
+            {
+              "letter": "B",
+              "text": "8 m s⁻¹"
+            },
+            {
+              "letter": "C",
+              "text": "12 m s⁻¹"
+            },
+            {
+              "letter": "D",
+              "text": "14 m s⁻¹"
+            }
+          ],
+          "expiresAt": "2030-01-13T15:00:00.000Z"
+        },
+        "stock": "available"
+      }
+    },
+    "noStock": {
+      "data": {
+        "card": null,
+        "stock": "empty"
+      }
+    },
+    "wrongWithNote": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0LeadTram0000000001",
+          "correct": false,
+          "selected": "B",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-07T15:02:11.000Z",
+          "note": [
+            {
+              "type": "text",
+              "text": "35 m is ½ × 14 × 5.0. That works when the tram stops completely, but here it is still moving at 6 m s⁻¹."
+            }
+          ],
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            {
+              "type": "text",
+              "text": "Distance = 10 × 5.0 = 50 m."
+            }
+          ],
+          "examTip": null,
+          "actions": ["working", "report", "finish"]
+        }
+      }
+    },
+    "wrongMissingNote": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0LeadTram0000000001",
+          "correct": false,
+          "selected": "A",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-07T15:02:11.000Z",
+          "note": null,
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            {
+              "type": "text",
+              "text": "Distance = 10 × 5.0 = 50 m."
+            }
+          ],
+          "examTip": null,
+          "actions": ["working", "report", "finish"]
+        }
+      }
+    },
+    "correct": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0LeadTram0000000001",
+          "correct": true,
+          "selected": "C",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-07T15:02:11.000Z",
+          "note": null,
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            {
+              "type": "text",
+              "text": "Distance = 10 × 5.0 = 50 m."
+            }
+          ],
+          "examTip": null,
+          "actions": ["working", "report", "finish"]
+        }
+      }
+    },
+    "replayOfFirstAnswer": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0LeadTram0000000001",
+          "correct": false,
+          "selected": "B",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": false,
+          "answeredAt": "2030-01-07T15:02:11.000Z",
+          "note": [
+            {
+              "type": "text",
+              "text": "35 m is ½ × 14 × 5.0. That works when the tram stops completely, but here it is still moving at 6 m s⁻¹."
+            }
+          ],
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            {
+              "type": "text",
+              "text": "Distance = 10 × 5.0 = 50 m."
+            }
+          ],
+          "examTip": null,
+          "actions": ["working", "report", "finish"]
+        }
+      }
+    },
+    "wrongWithEveryOptionalField": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0LeadTram0000000001",
+          "correct": false,
+          "selected": "B",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-07T15:02:11.000Z",
+          "note": [
+            {
+              "type": "text",
+              "text": "35 m is ½ × 14 × 5.0. That works when the tram stops completely, but here it is still moving at 6 m s⁻¹."
+            }
+          ],
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            {
+              "type": "text",
+              "text": "Distance = 10 × 5.0 = 50 m."
+            }
+          ],
+          "examTip": null,
+          "actions": ["retry", "web", "working", "report", "finish"],
+          "allowance": {
+            "limit": 3,
+            "used": 1,
+            "remaining": 2,
+            "counted": false,
+            "resetsAt": "2030-01-08T00:00:00.000Z"
+          },
+          "continuation": {
+            "label": "Try a graph on BrillPrep",
+            "url": "https://example.test/sample/motion-graph?utm_source=discord&utm_campaign=motion_w1"
+          }
+        }
+      }
+    },
+    "correctCanFlagGuess": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0LeadTram0000000001",
+          "correct": true,
+          "selected": "C",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-07T15:02:11.000Z",
+          "note": null,
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            {
+              "type": "text",
+              "text": "Distance = 10 × 5.0 = 50 m."
+            }
+          ],
+          "examTip": null,
+          "actions": ["guessed", "working", "report", "finish"],
+          "allowance": {
+            "limit": 3,
+            "used": 1,
+            "remaining": 2,
+            "counted": false,
+            "resetsAt": "2030-01-08T00:00:00.000Z"
+          }
+        }
+      }
+    },
+    "closedWithdrawn": {
+      "data": {
+        "card": null,
+        "stock": "empty",
+        "state": "closed"
+      }
+    },
+    "reportReceived": {
+      "data": {
+        "received": true
+      }
+    }
+  },
+  "errors": {
+    "unauthorized": {
+      "status": 401,
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "Unauthorized",
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "paused": {
+      "status": 409,
+      "body": {
+        "error": {
+          "code": "CONFLICT",
+          "message": "Practice is paused",
+          "details": {
+            "reason": "PAUSED"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "guildNotAllowed": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Not set up in this channel",
+          "details": {
+            "reason": "SCOPE_NOT_ALLOWED"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "hostOnly": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Only a host can do this",
+          "details": {
+            "reason": "HOST_ONLY"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "notYourCard": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "This card belongs to someone else",
+          "details": {
+            "reason": "NOT_YOUR_CARD"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "cardNotFound": {
+      "status": 404,
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Card not found",
+          "details": {
+            "reason": "CARD_NOT_FOUND"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "notAnswered": {
+      "status": 404,
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "No answer on this card yet",
+          "details": {
+            "reason": "NOT_ANSWERED"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "cardNotOpen": {
+      "status": 409,
+      "body": {
+        "error": {
+          "code": "CONFLICT",
+          "message": "This card is not open",
+          "details": {
+            "reason": "CARD_NOT_OPEN"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "cardClosed": {
+      "status": 409,
+      "body": {
+        "error": {
+          "code": "CONFLICT",
+          "message": "This card is closed",
+          "details": {
+            "reason": "CARD_CLOSED"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "itemWithdrawn": {
+      "status": 409,
+      "body": {
+        "error": {
+          "code": "CONFLICT",
+          "message": "This question was withdrawn",
+          "details": {
+            "reason": "ITEM_WITHDRAWN"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "dailyLimit": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "LIMIT_REACHED",
+          "message": "Daily limit reached",
+          "details": {
+            "reason": "DAILY_LIMIT",
+            "limit": 3,
+            "resetsAt": "2030-01-08T00:00:00.000Z"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    "rateLimited": {
+      "status": 429,
+      "body": {
+        "error": {
+          "code": "RATE_LIMIT_EXCEEDED",
+          "message": "Too many requests",
+          "details": {
+            "reason": "TOO_FAST",
+            "retryAfterSeconds": 10
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    }
+  }
+}
