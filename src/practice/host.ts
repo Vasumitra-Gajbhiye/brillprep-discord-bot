@@ -31,6 +31,7 @@ import {
   change,
   deliver,
   hostOf,
+  isGone,
   wasRejected,
   type AnyInteraction,
   type Component,
@@ -38,16 +39,12 @@ import {
 } from "./respond";
 
 const NO_MENTIONS = { parse: [] };
-const UNKNOWN_MESSAGE = 10008;
 
 const channelName = (i: AnyInteraction, write = (name: string) => name) =>
-  i.channel && "name" in i.channel && i.channel.name
-    ? `#${write(i.channel.name)}`
-    : "this channel";
+  i.channel && "name" in i.channel && i.channel.name ? `#${write(i.channel.name)}` : "this channel";
 
 /** The student version ends with private practice, which isn't a host's next step. */
-const hostProblem = (problem: Problem) =>
-  problemText(problem).replace(/^(\*\*.*?\*\*).*$/s, "$1");
+const hostProblem = (problem: Problem) => problemText(problem).replace(/^(\*\*.*?\*\*).*$/s, "$1");
 
 function hostProblemView(problem: Problem): View {
   if (problem.reason === "FAILED") return hostPreviewFailed();
@@ -80,17 +77,15 @@ function missingPermissions(i: Component, format: MessageFormat): string[] {
     i.channel?.isThread()
       ? ["SendMessagesInThreads", "Send Messages in Threads"]
       : ["SendMessages", "Send Messages"],
-    ...(format === "embed" ? [["EmbedLinks", "Embed Links"] satisfies [PermissionsString, string]] : []),
+    ...(format === "embed"
+      ? [["EmbedLinks", "Embed Links"] satisfies [PermissionsString, string]]
+      : []),
   ];
   return needed.filter(([flag]) => !i.appPermissions.has(flag)).map(([, name]) => name);
 }
 
 /** Posts the public card. The nonce stops a repeat from posting it twice. */
-async function sendCard(
-  deps: Deps,
-  i: Component,
-  card: Card,
-): Promise<PostedMessage> {
+async function sendCard(deps: Deps, i: Component, card: Card): Promise<PostedMessage> {
   const send = async (format: MessageFormat) => {
     const message = (await i.client.rest.post(Routes.channelMessages(i.channelId), {
       body: {
@@ -152,12 +147,7 @@ export async function postChallenge(deps: Deps, i: Component, ref: string): Prom
   }
   const attached = await deps.api.attachMessage(host, ref, message.messageId);
   if (!attached.ok) deps.log.warn("attach_failed", { reason: attached.problem.reason });
-  await deliver(
-    deps,
-    i,
-    reply,
-    notice(COPY.posted(channel), closeButton(ref, message)),
-  );
+  await deliver(deps, i, reply, notice(COPY.posted(channel), closeButton(ref, message)));
 }
 
 /** "Cancel" on a preview. The host's message goes even if the service is down. */
@@ -192,7 +182,7 @@ async function close(
     });
   } catch (error) {
     // Someone deleted the message, so there is nothing left to change.
-    if ((error as { code?: unknown }).code !== UNKNOWN_MESSAGE) {
+    if (!isGone(error)) {
       deps.log.error("close_edit_failed", describeError(error));
       return notice(COPY.closedNotUpdated(channelName(i, escapeMarkdown)), retry);
     }

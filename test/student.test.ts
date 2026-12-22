@@ -45,6 +45,18 @@ test("nothing about the answer reaches Discord before a tap", async () => {
   assert.doesNotMatch(sent, /working|average|correct|exam tip|why not|misconception/i);
 });
 
+for (const messageFormat of ["layout", "embed"] as const) {
+  test(`a value keeps its unit through posting, answering and redrawing (${messageFormat})`, async () => {
+    const { discord, maya, post } = createWorld({ messageFormat });
+    await maya.press(await post(), "B");
+    await maya.press(await maya.command("physics"), "C");
+    const shown = discord.messages.map(wordsOn).join("\n");
+    assert.match(shown, /14\u00a0m\u00a0s⁻¹/);
+    assert.match(shown, /42\u00a0m\u2003✓ correct answer/);
+    assert.doesNotMatch(shown, /\d (?:m|s)(?![\p{L}])|m s⁻¹/u);
+  });
+}
+
 test("a wrong answer with no note says only which letter they chose", async () => {
   const { maya, post } = createWorld();
   const words = wordsOn(await maya.press(await post(), "A"));
@@ -73,7 +85,13 @@ test("two quick taps on a shared card give two replies with the same answer", as
   maya.tap(card, "C");
   await new Promise((resolve) => setTimeout(resolve, 20));
   // Both show Discord's own "thinking" and stay private while we wait.
-  assert.deepEqual(maya.sees().slice(-2).map(({ thinking }) => thinking), [true, true]);
+  assert.deepEqual(
+    maya
+      .sees()
+      .slice(-2)
+      .map(({ thinking }) => thinking),
+    [true, true],
+  );
   service.release();
   await discord.idle();
   const [first, second] = maya.sees().slice(-2).map(wordsOn);
@@ -104,7 +122,10 @@ test("/physics is private, keeps the graph in place and turns into its result", 
   assert.equal(discord.messages.length, 1);
   const words = spaces(wordsOn(result));
   assert.match(words, /\*\*C\*\* 30 m ← your answer\n\*\*D\*\* 42 m ✓ correct answer/);
-  assert.match(words, /\[picture: Velocity.*\][\s\S]*Not quite\. It's D, 42 m\.[\s\S]*Why not C[\s\S]*Working[\s\S]*Exam tip/);
+  assert.match(
+    words,
+    /\[picture: Velocity.*\][\s\S]*Not quite\. It's D, 42 m\.[\s\S]*Why not C[\s\S]*Working[\s\S]*Exam tip/,
+  );
   assert.deepEqual(buttonsOn(result), ["Report", "Finish"]);
 });
 
@@ -157,7 +178,10 @@ test("a timeout on a shared card can be retried with the same letter", async () 
   const card = await post();
   service.faults.push("timeout", "timeout", "timeout");
   const failed = await maya.press(card, "B");
-  assert.match(wordsOn(failed), /Your answer, B, is safe to send again\. It won't be counted twice\./);
+  assert.match(
+    wordsOn(failed),
+    /Your answer, B, is safe to send again\. It won't be counted twice\./,
+  );
   assert.deepEqual(buttonsOn(failed), ["Try again"]);
   const result = await maya.press(failed, "Try again");
   assert.equal(result.id, failed.id);
@@ -191,14 +215,30 @@ test("an answer saved before the reply was lost comes back as a first answer", a
 const PROBLEMS: [Fault, RegExp, string[]][] = [
   ["unauthorized", /^\*\*Practice is unavailable right now\.\*\* Nothing you did was lost\.$/, []],
   ["guildNotAllowed", /^\*\*Practice isn't set up in this channel\.\*\*$/, []],
-  ["paused", /^\*\*Practice is paused here for now\.\*\* Results you already have still open\.$/, []],
+  [
+    "paused",
+    /^\*\*Practice is paused here for now\.\*\* Results you already have still open\.$/,
+    [],
+  ],
   ["cardNotOpen", /^\*\*This one isn't open yet\.\*\*$/, []],
   ["rateLimited", /^\*\*One moment\.\*\* Try that again in a few seconds\.$/, []],
-  ["itemWithdrawn", /^\*\*We've withdrawn this question to check it\.\*\* Nothing is counted/, ["Start a fresh question"]],
-  ["cardClosed", /^\*\*This card has closed\.\*\* You can still practise/, ["Start a fresh question"]],
+  [
+    "itemWithdrawn",
+    /^\*\*We've withdrawn this question to check it\.\*\* Nothing is counted/,
+    ["Start a fresh question"],
+  ],
+  [
+    "cardClosed",
+    /^\*\*This card has closed\.\*\* You can still practise/,
+    ["Start a fresh question"],
+  ],
   ["cardNotFound", /^\*\*This card has expired\.\*\*$/, ["Start a fresh question"]],
   ["notYourCard", /^\*\*This card belongs to someone else\.\*\*$/, ["Start a fresh question"]],
-  ["dailyLimit", /^\*\*You've done today's 3\.\*\* Your worked answers are above\. More questions unlock at <t:1894060800:t>\.$/, ["Done"]],
+  [
+    "dailyLimit",
+    /^\*\*You've done today's 3\.\*\* Your worked answers are above\. More questions unlock at <t:1894060800:t>\.$/,
+    ["Done"],
+  ],
 ];
 
 for (const [fault, words, buttons] of PROBLEMS) {
@@ -267,7 +307,9 @@ test("a card they already had open says so, and an allowance shows when it was u
   const { result } = responses.wrongWithEveryOptionalField.data;
   const reply = (remaining: number): Fault => ({
     status: 200,
-    body: { data: { result: { ...result, allowance: { ...result.allowance, counted: true, remaining } } } },
+    body: {
+      data: { result: { ...result, allowance: { ...result.allowance, counted: true, remaining } } },
+    },
   });
   service.faults.push(reply(2));
   await maya.press(card, "B");
@@ -307,7 +349,10 @@ test("reporting after answering keeps the result", async () => {
   assert.deepEqual(buttonsOn(result), ["Report", "Finish"]);
   await maya.press(result, "Report");
   await maya.choose(result, "TYPO_OR_FORMATTING");
-  assert.match(wordsOn(result), /Working[\s\S]*Reported\. A reviewer will check it\. Your result stays/);
+  assert.match(
+    wordsOn(result),
+    /Working[\s\S]*Reported\. A reviewer will check it\. Your result stays/,
+  );
   assert.deepEqual(buttonsOn(result), ["Finish"]);
   assert.equal(service.callsTo("/reports")[0]!.type, "TYPO_OR_FORMATTING");
 });
@@ -410,6 +455,19 @@ test("an answer that can't be shown is replaced by a notice, not left thinking",
   assert.match(wordsOn(notice), /unavailable right now/);
 });
 
+test("dismissing a card while it's checked brings no notice, and the answer is kept", async () => {
+  const { discord, service, maya, post } = createWorld();
+  const card = await post();
+  service.hold();
+  maya.tap(card, "B");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  discord.messages.splice(discord.messages.indexOf(maya.latest()), 1);
+  service.release();
+  await discord.idle();
+  assert.equal(maya.latest().id, card.id);
+  assert.match(wordsOn(await maya.press(card, "C")), /Your first answer, B/);
+});
+
 test("if Discord refuses layout messages, the same words arrive as an embed", async () => {
   const { discord, logs, maya, post } = createWorld();
   const card = await post();
@@ -453,7 +511,10 @@ test("the whole lesson works as embeds, with the picture described in words", as
   assert.match(wordsOn(card), /Your answer, C, is safe/);
   await maya.press(card, "Try again");
   const words = spaces(wordsOn(card));
-  assert.match(words, /30 m ← your answer\n\*\*D\*\* 42 m ✓ correct answer[\s\S]*Why not C[\s\S]*Working/);
+  assert.match(
+    words,
+    /30 m ← your answer\n\*\*D\*\* 42 m ✓ correct answer[\s\S]*Why not C[\s\S]*Working/,
+  );
   assert.doesNotMatch(words, /safe to send|You can still answer|Checking/);
   assert.equal(words.match(/Picture below/g)!.length, 1);
   await maya.press(card, "Finish");

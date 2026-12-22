@@ -44,12 +44,7 @@ export async function startPractice(deps: Deps, i: AnyInteraction): Promise<void
 }
 
 /** A letter on any card, and "Try again", which sends the same letter. */
-export async function answer(
-  deps: Deps,
-  i: Component,
-  ref: string,
-  letter: Letter,
-): Promise<void> {
+export async function answer(deps: Deps, i: Component, ref: string, letter: Letter): Promise<void> {
   const reply = await begin(deps, i, (before) => {
     const card = readCard(before);
     return card ? checkingCard(card, ref, letter) : checkingNotice();

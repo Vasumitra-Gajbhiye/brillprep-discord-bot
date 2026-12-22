@@ -1,4 +1,11 @@
-import { Client, Events, GatewayIntentBits, MessageFlags, type ClientOptions, type Interaction } from "discord.js";
+import {
+  Client,
+  Events,
+  GatewayIntentBits,
+  MessageFlags,
+  type ClientOptions,
+  type Interaction,
+} from "discord.js";
 import { LETTERS } from "./api/contract";
 import { CHALLENGE, CLOSE_CARD, PHYSICS } from "./commands";
 import { parseId } from "./discord/ids";
@@ -12,7 +19,15 @@ import {
   postChallenge,
   previewChallenge,
 } from "./practice/host";
-import { begin, deliver, followUp, isPrivate, type Component, type Deps } from "./practice/respond";
+import {
+  begin,
+  deliver,
+  followUp,
+  isGone,
+  isPrivate,
+  type Component,
+  type Deps,
+} from "./practice/respond";
 import {
   answer,
   finish,
@@ -98,6 +113,8 @@ async function handle(deps: Deps, busy: Set<string>, i: Interaction): Promise<vo
       await oneAtATime(busy, i, () => handleComponent(deps, i));
     }
   } catch (error) {
+    // Nobody is waiting on a message that has gone. A saved answer is still saved.
+    if (isGone(error)) return;
     deps.log.error("interaction_failed", describeError(error));
     // Discord has shown "thinking" or a locked card. Don't leave it at that.
     if ((i.deferred || i.replied) && !i.isUserContextMenuCommand()) {

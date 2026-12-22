@@ -193,9 +193,7 @@ export function hasFlag(message: MessageLike, flag: MessageFlags): boolean {
 export const formatOf = (message: MessageLike): MessageFormat =>
   hasFlag(message, MessageFlags.IsComponentsV2) ? "layout" : "embed";
 
-function readButtons(
-  components: APIComponentInMessageActionRow[],
-): Button[] {
+function readButtons(components: APIComponentInMessageActionRow[]): Button[] {
   return components.flatMap((component) =>
     component.type === ComponentType.Button && "custom_id" in component
       ? [

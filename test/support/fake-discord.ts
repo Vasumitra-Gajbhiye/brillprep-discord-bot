@@ -395,7 +395,11 @@ export class FakeDiscord {
   }
 
   person(id: string, options: { roles?: string[]; permissions?: bigint } = {}): Person {
-    return new Person(this, { id, roles: options.roles ?? [], permissions: options.permissions ?? 0n });
+    return new Person(this, {
+      id,
+      roles: options.roles ?? [],
+      permissions: options.permissions ?? 0n,
+    });
   }
 }
 
@@ -419,7 +423,9 @@ export function wordsOn(message: Message): string {
 type Control = { type: number; custom_id: string; label?: string; disabled?: boolean };
 
 const controlsOn = (message: Message) =>
-  flatten(message.components).filter((component) => "custom_id" in component) as unknown as Control[];
+  flatten(message.components).filter(
+    (component) => "custom_id" in component,
+  ) as unknown as Control[];
 
 /** Button labels in order. A button that can't be pressed is in brackets. */
 export const buttonsOn = (message: Message): string[] =>
@@ -454,7 +460,10 @@ export class Person {
     });
   }
 
-  async command(name: string, options: { guild?: boolean; expired?: boolean } = {}): Promise<Message> {
+  async command(
+    name: string,
+    options: { guild?: boolean; expired?: boolean } = {},
+  ): Promise<Message> {
     this.startCommand(name, options);
     await this.discord.idle();
     return this.latest();

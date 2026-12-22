@@ -2,6 +2,7 @@
 import {
   DiscordAPIError,
   MessageFlags,
+  RESTJSONErrorCodes,
   type ButtonInteraction,
   type ChatInputCommandInteraction,
   type MessageContextMenuCommandInteraction,
@@ -20,7 +21,9 @@ import {
 } from "../discord/view";
 import { describeError, type Log } from "../log";
 
-export type Component = ButtonInteraction<"cached" | "raw"> | StringSelectMenuInteraction<"cached" | "raw">;
+export type Component =
+  | ButtonInteraction<"cached" | "raw">
+  | StringSelectMenuInteraction<"cached" | "raw">;
 export type Command =
   | ChatInputCommandInteraction<"cached" | "raw">
   | MessageContextMenuCommandInteraction<"cached" | "raw">;
@@ -59,6 +62,10 @@ export const isPrivate = (i: Component) => hasFlag(i.message, MessageFlags.Ephem
 /** Discord read the request and refused it, so sending it again won't help. */
 export const wasRejected = (error: unknown) =>
   error instanceof DiscordAPIError && error.status === 400;
+
+/** The message was dismissed or deleted before we could change it. */
+export const isGone = (error: unknown) =>
+  error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownMessage;
 
 /** Where this interaction's answer goes, once Discord has been told to wait. */
 export type Reply = {

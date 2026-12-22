@@ -190,7 +190,9 @@ for (const [from, close] of closings) {
     assert.ok(
       sam
         .sees()
-        .some((message) => wordsOn(message).startsWith("**Closed.** Students who answered can still")),
+        .some((message) =>
+          wordsOn(message).startsWith("**Closed.** Students who answered can still"),
+        ),
     );
     assert.deepEqual(buttonsOn(card), ["See my result"]);
     assert.match(
@@ -275,7 +277,10 @@ test("an embed card closes as an embed", async () => {
 
 test("commands stay in servers, and host ones start hidden from students", () => {
   const all = commandDefinitions();
-  assert.deepEqual(all.map(({ name }) => name), ["physics", "challenge", "Close card"]);
+  assert.deepEqual(
+    all.map(({ name }) => name),
+    ["physics", "challenge", "Close card"],
+  );
   for (const command of all) {
     assert.deepEqual(command.contexts, [0]);
     assert.deepEqual(command.integration_types, [0]);
