@@ -1,4 +1,4 @@
-/** Button and menu IDs: `bp1:<verb>[:<card ref>[:<extra>]]`. */
+/** Button and menu IDs: `bp1:<verb>[:<card ref>[:<extra>]]`, up to 100 characters. */
 const VERBS = {
   answer: "a",
   tryAgain: "t",
@@ -8,6 +8,14 @@ const VERBS = {
   reportCancel: "rx",
   finish: "f",
   fresh: "n",
+  retry: "y",
+  guessed: "g",
+  check: "c",
+  practice: "p",
+  me: "m",
+  openResult: "mo",
+  forget: "fy",
+  keep: "fn",
   hostPost: "hp",
   hostSwap: "hs",
   hostCancel: "hx",
@@ -25,12 +33,23 @@ export function makeId(verb: Verb, ref?: string, extra?: string): string {
 
 export type ParsedId = { verb: Verb; ref: string; extra: string };
 
-const NO_REF: Verb[] = ["fresh", "finish", "hostSwap", "hostCancel"];
+const NO_REF: ReadonlySet<Verb> = new Set([
+  "fresh",
+  "finish",
+  "check",
+  "practice",
+  "me",
+  "openResult",
+  "forget",
+  "keep",
+  "hostSwap",
+  "hostCancel",
+]);
 
 /** Null for a button from an older bot, or anything else we didn't write. */
 export function parseId(id: string): ParsedId | null {
-  const match = /^bp1:([a-z]+)(?::([A-Za-z0-9]{22})(?::([A-Za-z0-9]+))?)?$/.exec(id);
+  const match = /^bp1:([a-z]+)(?::([A-Za-z0-9]{22})(?::([\w-]+))?)?$/.exec(id);
   const verb = match && BY_CODE.get(match[1]!);
-  if (!verb || (!match[2] && !NO_REF.includes(verb))) return null;
+  if (!verb || (!match[2] && !NO_REF.has(verb))) return null;
   return { verb, ref: match[2] ?? "", extra: match[3] ?? "" };
 }

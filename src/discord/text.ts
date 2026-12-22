@@ -18,6 +18,20 @@ export function unescapeMarkdown(text: string): string {
 
 export const small = (text: string) => `-# ${text}`;
 
-/** R: "2 hours ago". t: "00:00". Each reader sees their own time zone. */
-export const timestamp = (iso: string, style: "R" | "t") =>
+/** R: "2 hours ago". t: "00:00". D: "10 January 2030". Each reader sees their own time zone. */
+export const timestamp = (iso: string, style: "R" | "t" | "D") =>
   `<t:${Math.floor(Date.parse(iso) / 1000)}:${style}>`;
+
+const UNITS = [
+  ["day", 86_400_000],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+] as const;
+const relative = new Intl.RelativeTimeFormat("en-GB");
+
+/** The same as `R`, for a menu, where Discord doesn't draw timestamps. */
+export function ago(iso: string, now = Date.now()): string {
+  const passed = Math.max(now - Date.parse(iso), 0);
+  const [unit, length] = UNITS.find(([, size]) => passed >= size) ?? UNITS[2];
+  return relative.format(-Math.max(Math.floor(passed / length), 1), unit);
+}
