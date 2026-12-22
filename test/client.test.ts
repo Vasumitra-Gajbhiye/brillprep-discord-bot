@@ -91,17 +91,21 @@ test("a glance at their practice is tried once", async () => {
 
 test("every example of a result, a card and /me can be read, with its extras", async () => {
   const { service, api } = setup();
-  const send = (body: unknown) => service.faults.push({ status: 200, body });
+  let read = 0;
+  const send = (body: unknown) => {
+    read += 1;
+    service.faults.push({ status: 200, body });
+  };
   for (const example of Object.values({ ...responses, ...progress, ...lesson })) {
     if (!("data" in example)) continue;
     const { data } = example;
     if ("result" in data) {
       send(example);
-      const read = await api.answer(student, REF, "B");
-      assert.ok(read.ok);
+      const reply = await api.answer(student, REF, "B");
+      assert.ok(reply.ok);
       const sent = data.result as Record<string, unknown>;
       for (const extra of ["guessed", "comparison", "bookedCheck", "dueCheck", "continuation"]) {
-        assert.deepEqual((read.data.result as Record<string, unknown>)[extra], sent[extra], extra);
+        assert.deepEqual((reply.data.result as Record<string, unknown>)[extra], sent[extra], extra);
       }
     } else if ("recent" in data) {
       send(example);
@@ -112,6 +116,7 @@ test("every example of a result, a card and /me can be read, with its extras", a
     }
   }
   assert.equal(service.faults.length, 0);
+  assert.equal(service.calls.length, read, "each one was read the first time");
 });
 
 test("an extra that can't be read is left out, not the result with it", async () => {
@@ -124,9 +129,10 @@ test("an extra that can't be read is left out, not the result with it", async ()
     dueCheck: null,
     continuation: { label: "x".repeat(81), url: "https://example.test" },
   };
-  const { api } = setup({ status: 200, body: { data: { result: broken } } });
+  const { service, api } = setup({ status: 200, body: { data: { result: broken } } });
   const read = await api.answer(student, REF, "B");
   assert.ok(read.ok);
+  assert.equal(service.calls.length, 1, "read the first time, not on a second try");
   const { guessed, comparison, bookedCheck, dueCheck, continuation } = read.data.result;
   assert.deepEqual(
     [guessed, comparison, bookedCheck, dueCheck, continuation],

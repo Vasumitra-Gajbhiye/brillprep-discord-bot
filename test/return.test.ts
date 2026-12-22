@@ -427,6 +427,12 @@ test("a link appears only when the service sends one, and survives every redraw"
   assert.deepEqual(linksOn(again), []);
 });
 
+test("a link the service didn't offer as an action isn't shown", async () => {
+  const { service, maya, post } = newLesson();
+  service.results.set(LEAD_REF, { ...lesson.missedChallenge.data.result, continuation: WEB });
+  assert.deepEqual(linksOn(await maya.press(await post(), "B")), []);
+});
+
 test("the limit and an empty shelf can offer the link as well", async () => {
   const { service, maya } = newLesson();
   const { status, body } = errors.dailyLimit;
@@ -449,7 +455,7 @@ for (const url of ["http://example.test/a", "javascript:alert(1)", "https://", 7
     const { service, maya, post } = newLesson();
     const card = await post();
     const actions = ["retry", "web", "working", "report", "finish"];
-    service.faults.push(result({ actions, continuation: { ...WEB, url } }));
+    service.outage = result({ actions, continuation: { ...WEB, url } });
     const shown = await maya.press(card, "B");
     assert.deepEqual(buttonsOn(shown), [AGAIN, "Report", "Finish"]);
     assert.match(wordsOn(shown), /Why not B/);
