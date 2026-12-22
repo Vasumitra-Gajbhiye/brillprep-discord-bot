@@ -1,0 +1,53 @@
+import { PermissionFlagsBits } from "discord.js";
+import { createPracticeApi } from "../../src/api/client";
+import { createBot } from "../../src/bot";
+import type { Config } from "../../src/config";
+import type { Log } from "../../src/log";
+import { FakeDiscord, HOST_ROLE } from "./fake-discord";
+import { FakeService } from "./fake-service";
+
+export type LogLine = { level: string; event: string; fields: object };
+
+/** The real bot between a fake Discord and a fake service. */
+export function createWorld(
+  config: Partial<Config> = {},
+  { cached = true }: { cached?: boolean } = {},
+) {
+  const discord = new FakeDiscord();
+  const service = new FakeService();
+  const logs: LogLine[] = [];
+  const write =
+    (level: string) =>
+    (event: string, fields = {}) =>
+      void logs.push({ level, event, fields });
+  const log: Log = { info: write("info"), warn: write("warn"), error: write("error") };
+  const api = createPracticeApi({
+    apiUrl: "https://service.test",
+    serviceKey: "synthetic-service-key",
+    log,
+    fetch: (url, init) => discord.track(service.fetch(url, init)),
+    sleep: service.sleep,
+  });
+  const client = createBot(
+    { api, config: { messageFormat: "layout", privateResult: "replace", ...config }, log },
+    { rest: { makeRequest: discord.makeRequest, retries: 0 } },
+  );
+  discord.connect(client, { cached });
+
+  const maya = discord.person("100000000000000001");
+  const leo = discord.person("100000000000000002");
+  const sam = discord.person("100000000000000003", {
+    roles: [HOST_ROLE],
+    permissions: PermissionFlagsBits.ManageGuild,
+  });
+
+  /** The host previews and posts. Returns the public card. */
+  const post = async () => {
+    const preview = await sam.command("challenge");
+    await sam.press(preview, `Post to #physics-p1`);
+    return discord.messages.find(({ onlyFor }) => onlyFor === null)!;
+  };
+  return { discord, service, logs, client, maya, leo, sam, post };
+}
+
+export type World = ReturnType<typeof createWorld>;

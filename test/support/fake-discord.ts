@@ -1,0 +1,511 @@
+/**
+ * Enough of Discord to run the real bot without a connection. The real
+ * discord.js client sends its real requests to this class, which applies the
+ * limits in Discord's documentation and keeps what each person would see.
+ */
+import {
+  ApplicationCommandType,
+  ComponentType,
+  InteractionType,
+  MessageFlags,
+  PermissionFlagsBits,
+  type APIComponentInContainer,
+  type APIEmbed,
+  type APIMessageTopLevelComponent,
+  type Client,
+} from "discord.js";
+
+export const APP = "700000000000000001";
+export const GUILD = "200000000000000001";
+export const CHANNEL = "300000000000000001";
+export const HOST_ROLE = "400000000000000001";
+
+type Body = {
+  flags?: number;
+  content?: string | null;
+  embeds?: APIEmbed[];
+  components?: APIMessageTopLevelComponent[];
+  allowed_mentions?: { parse?: string[] };
+  nonce?: string;
+  enforce_nonce?: boolean;
+};
+
+export type Message = {
+  id: string;
+  flags: number;
+  content: string;
+  embeds: APIEmbed[];
+  components: APIMessageTopLevelComponent[];
+  /** Null for a public message. */
+  onlyFor: string | null;
+  /** Discord's "thinking" state, before the first edit. */
+  thinking: boolean;
+  /** The message whose button this private message answers. */
+  replyTo: string | null;
+  command: string | null;
+  nonce?: string;
+  author: string;
+};
+
+type Interaction = {
+  user: string;
+  source: string | null;
+  command: string | null;
+  acknowledged: boolean;
+  original: string | null;
+};
+
+export type Call = { method: string; path: string; body: Body & { type?: number; data?: Body } };
+
+class Rejected extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const invalid = (message: string) => new Rejected(400, 50035, message);
+
+type AnyComponent = APIMessageTopLevelComponent | APIComponentInContainer;
+
+/** Every component in the message, with rows and boxes opened up. */
+export function flatten(components: readonly AnyComponent[]): AnyComponent[] {
+  return components.flatMap((component) => [
+    component,
+    ...("components" in component ? flatten(component.components as AnyComponent[]) : []),
+  ]);
+}
+
+function check(message: Message): void {
+  const layout = (message.flags & MessageFlags.IsComponentsV2) !== 0;
+  const all = flatten(message.components);
+  if (layout) {
+    if (message.content || message.embeds.length) throw invalid("Layout allows components only");
+    if (all.length > 40) throw invalid("More than 40 components");
+    let characters = 0;
+    for (const component of all) {
+      if (component.type === ComponentType.TextDisplay) {
+        if (!component.content.trim()) throw invalid("Empty text");
+        characters += component.content.length;
+      }
+      if (component.type === ComponentType.MediaGallery) {
+        for (const item of component.items) {
+          if (!item.media.url.startsWith("http")) throw invalid("Bad media URL");
+          if (!item.description) throw invalid("This test needs alt text on every picture");
+          if (item.description.length > 1024) throw invalid("Alt text too long");
+        }
+      }
+    }
+    if (characters > 4000) throw invalid("More than 4000 characters");
+  } else {
+    if (!message.content && !message.embeds.length) throw new Rejected(400, 50006, "Empty message");
+    if (message.content.length > 2000) throw invalid("Content too long");
+    if (message.components.some(({ type }) => type !== ComponentType.ActionRow)) {
+      throw invalid("Needs the layout flag");
+    }
+    let total = 0;
+    for (const { description = "", author, footer } of message.embeds) {
+      if (description.length > 4096) throw invalid("Description too long");
+      total += description.length + (author?.name.length ?? 0) + (footer?.text.length ?? 0);
+    }
+    if (total > 6000) throw invalid("Embeds too long");
+  }
+  const ids = new Set<string>();
+  for (const component of all) {
+    if (component.type === ComponentType.ActionRow && component.components.length > 5) {
+      throw invalid("More than 5 buttons in a row");
+    }
+    const { custom_id: id, label } = component as unknown as Record<string, string | undefined>;
+    if (label && label.length > 80) throw invalid("Label too long");
+    if (id === undefined) continue;
+    if (id.length < 1 || id.length > 100) throw invalid("Bad custom ID length");
+    if (ids.has(id)) throw invalid("Custom ID used twice");
+    ids.add(id);
+  }
+}
+
+/** What Discord sends back: every component has an ID and every picture a proxy. */
+function asSentBack(message: Message): object {
+  let id = 0;
+  const fill = (component: AnyComponent): AnyComponent => {
+    const copy = { ...component, id: (id += 1) } as Record<string, unknown>;
+    if (component.type === ComponentType.MediaGallery) {
+      copy.items = component.items.map((item) => ({
+        ...item,
+        spoiler: false,
+        media: { ...item.media, proxy_url: `https://media.example/${id}`, width: 1, height: 1 },
+      }));
+    }
+    if ("components" in component) {
+      copy.components = (component.components as AnyComponent[]).map(fill);
+    }
+    return copy as unknown as AnyComponent;
+  };
+  return {
+    id: message.id,
+    channel_id: CHANNEL,
+    author: { id: message.author, username: "someone", discriminator: "0", avatar: null },
+    type: 0,
+    timestamp: "2030-01-07T15:00:00.000Z",
+    edited_timestamp: null,
+    tts: false,
+    pinned: false,
+    mention_everyone: false,
+    mentions: [],
+    mention_roles: [],
+    attachments: [],
+    flags: message.flags,
+    content: message.content,
+    embeds: message.embeds.map((embed) => ({ type: "rich", ...embed })),
+    components: message.components.map(fill),
+  };
+}
+
+export class FakeDiscord {
+  readonly messages: Message[] = [];
+  readonly calls: Call[] = [];
+  private readonly interactions = new Map<string, Interaction>();
+  private sequence = 0;
+  private active = 0;
+  private client!: Client;
+
+  /** What the bot may do in the channel. */
+  permissions =
+    PermissionFlagsBits.ViewChannel |
+    PermissionFlagsBits.SendMessages |
+    PermissionFlagsBits.EmbedLinks;
+  /** Refuse layout messages, as an older or stricter Discord might. */
+  refuseLayout = false;
+  /** Fail matching requests. Return a status to use, or undefined to carry on. */
+  fail: (call: Call) => number | undefined = () => undefined;
+
+  /** Pass to discord.js as `rest.makeRequest`. */
+  readonly makeRequest = async (url: string, init: { method?: string; body?: unknown }) => {
+    this.active += 1;
+    try {
+      await Promise.resolve();
+      const body = typeof init.body === "string" ? (JSON.parse(init.body) as Call["body"]) : {};
+      const path = decodeURIComponent(new URL(url).pathname).replace(/^\/api\/v\d+/, "");
+      return this.respond({ method: init.method ?? "GET", path, body });
+    } finally {
+      this.active -= 1;
+    }
+  };
+
+  /** Lets a fake service count as work in progress too. */
+  async track<T>(work: Promise<T>): Promise<T> {
+    this.active += 1;
+    try {
+      return await work;
+    } finally {
+      this.active -= 1;
+    }
+  }
+
+  connect(client: Client, { cached = true } = {}): void {
+    this.client = client;
+    client.rest.setToken("fake-token");
+    if (!cached) return;
+    const guilds = client.guilds as unknown as { _add(data: object): void };
+    guilds._add({
+      id: GUILD,
+      name: "Test server",
+      owner_id: "1",
+      channels: [{ id: CHANNEL, type: 0, name: "physics-p1", guild_id: GUILD }],
+      roles: [
+        { id: GUILD, name: "@everyone", permissions: "0" },
+        { id: HOST_ROLE, name: "Host", permissions: "0" },
+      ],
+    });
+  }
+
+  private respond(call: Call): Response {
+    this.calls.push(call);
+    try {
+      const status = this.fail(call);
+      if (status) throw new Rejected(status, status === 400 ? 50035 : 0, "Failed on purpose");
+      const result = this.route(call);
+      return result ? Response.json(result) : new Response(null, { status: 204 });
+    } catch (error) {
+      if (!(error instanceof Rejected)) throw error;
+      const { status, code, message } = error;
+      return Response.json({ code, message }, { status });
+    }
+  }
+
+  private route({ method, path, body }: Call): object | null {
+    const callback = /^\/interactions\/(\d+)\/([^/]+)\/callback$/.exec(path);
+    if (callback) return this.callback(this.interaction(callback[2]!), body);
+
+    const webhook = /^\/webhooks\/\d+\/([^/]+)(\/messages\/@original)?$/.exec(path);
+    if (webhook) {
+      const interaction = this.interaction(webhook[1]!);
+      if (!interaction.acknowledged) throw new Rejected(404, 10015, "Unknown Webhook");
+      if (!webhook[2]) return asSentBack(this.create(interaction, body));
+      const original = this.find(interaction.original!);
+      if (method === "DELETE") {
+        this.messages.splice(this.messages.indexOf(original), 1);
+        return null;
+      }
+      return asSentBack(this.edit(original, body));
+    }
+
+    const channel = /^\/channels\/(\d+)\/messages(?:\/(\d+))?$/.exec(path);
+    if (!channel) throw new Error(`The fake doesn't know ${method} ${path}`);
+    if (channel[2]) return asSentBack(this.edit(this.find(channel[2]), body));
+    const twin = body.enforce_nonce && this.messages.find(({ nonce }) => nonce === body.nonce);
+    return asSentBack(twin || this.create(null, body));
+  }
+
+  private callback(interaction: Interaction, { type, data = {} }: Call["body"]): null {
+    if (interaction.acknowledged) throw new Rejected(400, 40060, "Already acknowledged");
+    if (type === 5) {
+      if ((data.flags ?? 0) & ~MessageFlags.Ephemeral) throw invalid("Only the private flag here");
+      interaction.acknowledged = true;
+      const message = this.blank(interaction, data.flags ?? 0);
+      message.thinking = true;
+      interaction.original = message.id;
+      this.messages.push(message);
+      return null;
+    }
+    if (type === 4) interaction.original = this.create(interaction, data).id;
+    if (type === 6 || type === 7) interaction.original = interaction.source;
+    if (type === 7) this.edit(this.find(interaction.source!), data);
+    interaction.acknowledged = true;
+    return null;
+  }
+
+  private blank(interaction: Interaction | null, flags: number): Message {
+    return {
+      id: this.nextId("5"),
+      flags,
+      content: "",
+      embeds: [],
+      components: [],
+      onlyFor: interaction && flags & MessageFlags.Ephemeral ? interaction.user : null,
+      thinking: false,
+      replyTo: interaction?.source ?? null,
+      command: interaction?.command ?? null,
+      author: APP,
+    };
+  }
+
+  private create(interaction: Interaction | null, body: Body): Message {
+    const message = this.edit(this.blank(interaction, body.flags ?? 0), body);
+    message.nonce = body.nonce;
+    this.messages.push(message);
+    return message;
+  }
+
+  /** Changes a message only if the result is one Discord would accept. */
+  private edit(message: Message, body: Body): Message {
+    const layoutBit = (body.flags ?? 0) & MessageFlags.IsComponentsV2;
+    if (layoutBit && this.refuseLayout) throw invalid("Layout messages are off");
+    if (body.allowed_mentions?.parse?.length !== 0) throw invalid("This test allows no mentions");
+    const next: Message = {
+      ...message,
+      thinking: false,
+      flags: message.flags | layoutBit,
+      content: body.content ?? message.content,
+      embeds: body.embeds ?? message.embeds,
+      components: body.components ?? message.components,
+    };
+    check(next);
+    return Object.assign(message, next);
+  }
+
+  private interaction(token: string): Interaction {
+    const found = this.interactions.get(token);
+    if (!found) throw new Rejected(404, 10062, "Unknown interaction");
+    return found;
+  }
+
+  private find(id: string): Message {
+    const found = this.messages.find((message) => message.id === id);
+    if (!found) throw new Rejected(404, 10008, "Unknown Message");
+    return found;
+  }
+
+  private nextId(prefix: string): string {
+    this.sequence += 1;
+    return prefix + String(this.sequence).padStart(17, "0");
+  }
+
+  emit(
+    user: { id: string; roles: string[]; permissions: bigint },
+    type: InteractionType,
+    data: object,
+    about: { source?: Message; command?: string; guild?: boolean; expired?: boolean },
+  ): void {
+    const id = this.nextId("9");
+    const token = `token-${id}`;
+    if (!about.expired) {
+      this.interactions.set(token, {
+        user: user.id,
+        source: about.source?.id ?? null,
+        command: about.command ?? null,
+        acknowledged: false,
+        original: null,
+      });
+    }
+    const person = { id: user.id, username: "student", discriminator: "0", avatar: null };
+    const inGuild = about.guild ?? true;
+    const raw = {
+      id,
+      token,
+      type,
+      application_id: APP,
+      version: 1,
+      channel_id: CHANNEL,
+      channel: { id: CHANNEL, type: 0, name: "physics-p1", guild_id: GUILD },
+      app_permissions: String(this.permissions),
+      locale: "en-GB",
+      entitlements: [],
+      authorizing_integration_owners: {},
+      attachment_size_limit: 0,
+      ...(inGuild
+        ? {
+            guild_id: GUILD,
+            member: {
+              user: person,
+              roles: user.roles,
+              permissions: String(user.permissions),
+              joined_at: "2029-01-01T00:00:00.000Z",
+              flags: 0,
+            },
+          }
+        : { user: person, channel: { id: CHANNEL, type: 1 } }),
+      ...(about.source ? { message: asSentBack(about.source) } : {}),
+      data,
+    };
+    const { actions } = this.client as unknown as {
+      actions: { InteractionCreate: { handle(data: object): void } };
+    };
+    actions.InteractionCreate.handle(raw);
+  }
+
+  /** Waits until neither the bot nor the service has anything left to do. */
+  async idle(): Promise<void> {
+    for (let quiet = 0; quiet < 25; quiet += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+      if (this.active > 0) quiet = 0;
+    }
+  }
+
+  person(id: string, options: { roles?: string[]; permissions?: bigint } = {}): Person {
+    return new Person(this, { id, roles: options.roles ?? [], permissions: options.permissions ?? 0n });
+  }
+}
+
+/** The words a person can read on a message, top to bottom. */
+export function wordsOn(message: Message): string {
+  const parts = [message.content];
+  for (const component of flatten(message.components)) {
+    if (component.type === ComponentType.TextDisplay) parts.push(component.content);
+    if (component.type === ComponentType.MediaGallery) {
+      parts.push(...component.items.map((item) => `[picture: ${item.description}]`));
+    }
+  }
+  for (const embed of message.embeds) {
+    parts.push(embed.author?.name ?? "", embed.description ?? "");
+    if (embed.image) parts.push("[picture]");
+    parts.push(embed.footer?.text ?? "");
+  }
+  return parts.filter(Boolean).join("\n");
+}
+
+type Control = { type: number; custom_id: string; label?: string; disabled?: boolean };
+
+const controlsOn = (message: Message) =>
+  flatten(message.components).filter((component) => "custom_id" in component) as unknown as Control[];
+
+/** Button labels in order. A button that can't be pressed is in brackets. */
+export const buttonsOn = (message: Message): string[] =>
+  controlsOn(message)
+    .filter(({ type }) => type === (ComponentType.Button as number))
+    .map(({ label = "", disabled }) => (disabled ? `(${label})` : label));
+
+export class Person {
+  constructor(
+    private readonly discord: FakeDiscord,
+    private readonly user: { id: string; roles: string[]; permissions: bigint },
+  ) {}
+
+  get id(): string {
+    return this.user.id;
+  }
+
+  /** Everything this person can see, oldest first. */
+  sees(): Message[] {
+    return this.discord.messages.filter(({ onlyFor }) => onlyFor === null || onlyFor === this.id);
+  }
+
+  latest(): Message {
+    return this.sees().at(-1)!;
+  }
+
+  startCommand(name: string, options: { guild?: boolean; expired?: boolean } = {}): void {
+    const data = { id: "1", name, type: ApplicationCommandType.ChatInput };
+    this.discord.emit(this.user, InteractionType.ApplicationCommand, data, {
+      command: `/${name}`,
+      ...options,
+    });
+  }
+
+  async command(name: string, options: { guild?: boolean; expired?: boolean } = {}): Promise<Message> {
+    this.startCommand(name, options);
+    await this.discord.idle();
+    return this.latest();
+  }
+
+  async messageCommand(name: string, target: Message): Promise<Message> {
+    const data = {
+      id: "1",
+      name,
+      type: ApplicationCommandType.Message,
+      target_id: target.id,
+      resolved: { messages: { [target.id]: asSentBack(target) } },
+    };
+    this.discord.emit(this.user, InteractionType.ApplicationCommand, data, { command: name });
+    await this.discord.idle();
+    return this.latest();
+  }
+
+  /** Presses a button and doesn't wait for the answer. */
+  tap(message: Message, label: string): void {
+    const button = controlsOn(message).find((control) => control.label === label);
+    if (!button) throw new Error(`No "${label}" button on: ${buttonsOn(message).join(", ")}`);
+    if (button.disabled) throw new Error(`"${label}" can't be pressed`);
+    this.tapId(message, button.custom_id);
+  }
+
+  tapId(message: Message, customId: string): void {
+    if (message.onlyFor && message.onlyFor !== this.id) throw new Error("They can't see that");
+    const data = { custom_id: customId, component_type: ComponentType.Button };
+    this.discord.emit(this.user, InteractionType.MessageComponent, data, { source: message });
+  }
+
+  /** Presses a button, waits, and returns the newest message they can see. */
+  async press(message: Message, label: string): Promise<Message> {
+    this.tap(message, label);
+    await this.discord.idle();
+    return this.latest();
+  }
+
+  async choose(message: Message, value: string): Promise<Message> {
+    const menu = controlsOn(message).find(
+      ({ type }) => type === (ComponentType.StringSelect as number),
+    );
+    if (!menu || menu.disabled) throw new Error("No open menu");
+    const data = {
+      custom_id: menu.custom_id,
+      component_type: ComponentType.StringSelect,
+      values: [value],
+    };
+    this.discord.emit(this.user, InteractionType.MessageComponent, data, { source: message });
+    await this.discord.idle();
+    return this.latest();
+  }
+}
