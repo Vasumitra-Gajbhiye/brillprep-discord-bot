@@ -42,6 +42,17 @@ export const GRAPH_RESULT = {
   examTip: [{ type: "text", text: "Check where the line starts before using a triangle." }],
 };
 
+/**
+ * The service sends a no-break space between a value and its unit, and inside
+ * the unit. The fixture is written with ordinary ones.
+ */
+const onTheWire = (body: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(body).replace(/(?<=\d) (?:m s⁻¹|m|s)(?!\p{L})/gu, (unit) =>
+      unit.replaceAll(" ", "\u00a0"),
+    ),
+  );
+
 export type ErrorName = keyof typeof errors;
 export type Fault = ErrorName | "timeout" | "html" | "wrongShape" | "serverError" | Reply;
 
@@ -91,7 +102,7 @@ export class FakeService {
     const fault = this.faults.shift() ?? this.faultFor(path, body) ?? this.outage;
     if (fault) return this.fault(fault);
     const reply = this.reply(path, body);
-    return Response.json(reply.body, { status: reply.status });
+    return Response.json(onTheWire(reply.body), { status: reply.status });
   };
 
   private fault(fault: Fault): Response {
@@ -107,8 +118,14 @@ export class FakeService {
 
   private reply(path: string, body: Request): Reply {
     const id = /^\d{17,20}$/;
-    const ids = [body.interactionId, body.actor.discordUserId, body.scope.guildId, body.scope.channelId];
-    if (!ids.every((value) => id.test(value))) return { status: 422, body: { error: { code: "VALIDATION_ERROR" } } };
+    const ids = [
+      body.interactionId,
+      body.actor.discordUserId,
+      body.scope.guildId,
+      body.scope.channelId,
+    ];
+    if (!ids.every((value) => id.test(value)))
+      return { status: 422, body: { error: { code: "VALIDATION_ERROR" } } };
     const ok = (data: unknown): Reply => ({ status: 200, body: { data } });
     const ref = body.cardRef ?? "";
 

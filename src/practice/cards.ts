@@ -1,8 +1,16 @@
 /** What each message looks like. Nothing here talks to Discord or the service. */
 import type { MessageFormat } from "../config";
-import { LETTERS, REPORT_TYPES, type Card, type Letter, type Line, type Problem, type Result } from "../api/contract";
+import {
+  LETTERS,
+  REPORT_TYPES,
+  type Card,
+  type Letter,
+  type Line,
+  type Problem,
+  type Result,
+} from "../api/contract";
 import { makeId, parseId, type Verb } from "../discord/ids";
-import { plain, small, timestamp } from "../discord/text";
+import { escapeMarkdown as plain, small, timestamp } from "../discord/text";
 import { fits, type Block, type Button, type View } from "../discord/view";
 import { COPY, NEEDS_FRESH_CARD, problemText, REPORT_LABELS } from "./copy";
 
@@ -17,7 +25,10 @@ const buttons = (...list: Button[]): Block => ({ type: "buttons", buttons: list 
 
 const freshButton: Button = { id: makeId("fresh"), label: "Start a fresh question", primary: true };
 const reportButton = (ref: string): Button => ({ id: makeId("report", ref), label: "Report" });
-const finishButton = (ref?: string, label = "Finish"): Button => ({ id: makeId("finish", ref), label });
+const finishButton = (ref?: string, label = "Finish"): Button => ({
+  id: makeId("finish", ref),
+  label,
+});
 
 const LIST_ITEM = /^(?:• |\d+\. )/;
 
@@ -340,7 +351,8 @@ export const answerFailedNotice = (ref: string, letter: Letter) =>
   notice(COPY.answerFailed(letter), tryAgainButton(ref, letter));
 export const resultFailedNotice = (ref: string) =>
   notice(COPY.resultFailed, { id: makeId("myResult", ref), label: "Try again", primary: true });
-export const cardFailedNotice = () => notice(COPY.cardFailed, { ...freshButton, label: "Try again" });
+export const cardFailedNotice = () =>
+  notice(COPY.cardFailed, { ...freshButton, label: "Try again" });
 
 /* --------------------------------- host --------------------------------- */
 
