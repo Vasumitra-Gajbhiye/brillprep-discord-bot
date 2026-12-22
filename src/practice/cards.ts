@@ -3,6 +3,7 @@ import type { MessageFormat } from "../config";
 import {
   LETTERS,
   REPORT_TYPES,
+  type Allowance,
   type BookedCheck,
   type Card,
   type Continuation,
@@ -445,11 +446,13 @@ export const cardFailedNotice = (retry: "fresh" | "check" | "practice" = "fresh"
   notice(COPY.cardFailed, { id: makeId(retry), label: "Try again", primary: true });
 
 /** The same words on day 3 and on day 30. Nothing says how long they were away. */
-export const checkOffer = ({ topic, metAt }: DueCheck): View =>
-  notice(COPY.checkReady(topic, metAt), checkButton(topic), {
-    id: makeId("practice"),
-    label: "Something new",
-  });
+export const checkOffer = ({ topic, metAt }: DueCheck, { remaining }: Allowance): View =>
+  notice(
+    COPY.checkReady(topic, metAt),
+    checkButton(topic),
+    // With none left today, something new would lead straight to the limit.
+    remaining > 0 ? { id: makeId("practice"), label: "Something new" } : doneButton,
+  );
 
 /* ----------------------------- /me and /forget ----------------------------- */
 

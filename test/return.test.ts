@@ -380,6 +380,16 @@ test("Something new skips the check without a word about it", async () => {
   assert.deepEqual(nextCalls(world), [{ intent: "practice" }]);
 });
 
+test("the check is still offered when today's questions are done, and leads nowhere else", async () => {
+  const { service, maya } = newLesson();
+  const { data } = lesson.meWithDueCheck;
+  service.me = { ...data, allowance: { ...data.allowance, remaining: 0 } };
+  const offer = await maya.command("physics");
+  assert.deepEqual(buttonsOn(offer), [CHECK, "Done"]);
+  await maya.press(offer, CHECK);
+  assert.deepEqual(buttonsOn(offer), [...LETTERS, "Report"]);
+});
+
 test("an open question comes back before a check is offered", async () => {
   const { service, maya } = newLesson();
   service.me = { ...lesson.meWithDueCheck.data, openCard: GRAPH };

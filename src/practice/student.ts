@@ -48,7 +48,7 @@ export async function startPractice(deps: Deps, i: AnyInteraction): Promise<void
   // Practice goes ahead without this if it can't be read.
   const me = await deps.api.glance(studentOf(i));
   if (me.ok && me.data.dueCheck && !me.data.openCard) {
-    await deliver(deps, i, reply, checkOffer(me.data.dueCheck));
+    await deliver(deps, i, reply, checkOffer(me.data.dueCheck, me.data.allowance));
     return;
   }
   const outcome = await deps.api.privateCard(studentOf(i));
