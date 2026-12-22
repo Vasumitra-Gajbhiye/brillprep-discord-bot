@@ -229,8 +229,7 @@ test("each minute online is counted and sent, and stopping sends the rest", asyn
   const tally = createTally({ now: () => Date.parse("2030-01-07T15:00:00Z") });
   const { api, sent } = sentTo();
   let online = true;
-  const log = { info() {}, warn() {}, error() {} };
-  const { stop } = sendEveryMinute(tally, { api, isOnline: () => online, log });
+  const { stop } = sendEveryMinute(tally, { api, isOnline: () => online });
   t.mock.timers.tick(60_000);
   t.mock.timers.tick(60_000);
   online = false;

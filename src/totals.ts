@@ -5,7 +5,6 @@
 import { randomBytes } from "node:crypto";
 import type { Outcome, PracticeApi } from "./api/client";
 import type { Continuation, Problem } from "./api/contract";
-import type { Log } from "./log";
 
 export type Total =
   /** Minutes connected to Discord. */
@@ -88,7 +87,7 @@ export type Tally = ReturnType<typeof createTally>;
 /** Sends the totals every minute. `stop` sends them one last time. */
 export function sendEveryMinute(
   tally: Tally,
-  deps: { api: Pick<PracticeApi, "totals">; isOnline: () => boolean; log: Log },
+  deps: { api: Pick<PracticeApi, "totals">; isOnline: () => boolean },
 ): { stop: () => Promise<void> } {
   let sending = Promise.resolve();
   const send = () => (sending = sending.then(() => tally.send(deps.api)));
