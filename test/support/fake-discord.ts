@@ -54,6 +54,8 @@ type Interaction = {
   command: string | null;
   acknowledged: boolean;
   original: string | null;
+  /** Discord stops waiting three seconds after the click. */
+  deadline: number;
 };
 
 export type Call = { method: string; path: string; body: Body & { type?: number; data?: Body } };
@@ -196,7 +198,7 @@ export class FakeDiscord {
   private readonly interactions = new Map<string, Interaction>();
   private sequence = 0;
   private active = 0;
-  private client!: Client;
+  private clients: Client[] = [];
 
   /** What the bot may do in the channel. */
   permissions =
@@ -207,15 +209,22 @@ export class FakeDiscord {
   refuseLayout = false;
   /** Fail matching requests. Return a status to use, or undefined to carry on. */
   fail: (call: Call) => number | undefined = () => undefined;
+  /** What a 429 says about when to come back, in seconds. */
+  retryAfter = 0.01;
+  /** How long each request takes to arrive, in milliseconds. */
+  delay: (call: Pick<Call, "method" | "path">) => number = () => 0;
+  /** How long Discord waits for a first reply. */
+  patience = 3_000;
 
   /** Pass to discord.js as `rest.makeRequest`. */
   readonly makeRequest = async (url: string, init: { method?: string; body?: unknown }) => {
     this.active += 1;
     try {
-      await Promise.resolve();
       const body = typeof init.body === "string" ? (JSON.parse(init.body) as Call["body"]) : {};
       const path = decodeURIComponent(new URL(url).pathname).replace(/^\/api\/v\d+/, "");
-      return this.respond({ method: init.method ?? "GET", path, body });
+      const call = { method: init.method ?? "GET", path, body };
+      await new Promise((resolve) => setTimeout(resolve, this.delay(call)));
+      return this.respond(call);
     } finally {
       this.active -= 1;
     }
@@ -231,8 +240,9 @@ export class FakeDiscord {
     }
   }
 
-  connect(client: Client, { cached = true } = {}): void {
-    this.client = client;
+  /** `alongside` keeps the bot that is already connected, as a rolling restart does. */
+  connect(client: Client, { cached = true, alongside = false } = {}): void {
+    this.clients = alongside ? [...this.clients, client] : [client];
     client.rest.setToken("fake-token");
     if (!cached) return;
     const guilds = client.guilds as unknown as { _add(data: object): void };
@@ -258,7 +268,8 @@ export class FakeDiscord {
     } catch (error) {
       if (!(error instanceof Rejected)) throw error;
       const { status, code, message } = error;
-      return Response.json({ code, message }, { status });
+      const headers = status === 429 ? { "retry-after": String(this.retryAfter) } : undefined;
+      return Response.json({ code, message }, { status, headers });
     }
   }
 
@@ -288,6 +299,7 @@ export class FakeDiscord {
 
   private callback(interaction: Interaction, { type, data = {} }: Call["body"]): null {
     if (interaction.acknowledged) throw new Rejected(400, 40060, "Already acknowledged");
+    if (Date.now() > interaction.deadline) throw new Rejected(404, 10062, "Unknown interaction");
     if (type === 5) {
       if ((data.flags ?? 0) & ~MessageFlags.Ephemeral) throw invalid("Only the private flag here");
       interaction.acknowledged = true;
@@ -375,6 +387,7 @@ export class FakeDiscord {
         command: about.command ?? null,
         acknowledged: false,
         original: null,
+        deadline: Date.now() + this.patience,
       });
     }
     const person = { id: user.id, username: "student", discriminator: "0", avatar: null };
@@ -407,10 +420,12 @@ export class FakeDiscord {
       ...(about.source ? { message: asSentBack(about.source) } : {}),
       data,
     };
-    const { actions } = this.client as unknown as {
-      actions: { InteractionCreate: { handle(data: object): void } };
-    };
-    actions.InteractionCreate.handle(raw);
+    for (const client of this.clients) {
+      const { actions } = client as unknown as {
+        actions: { InteractionCreate: { handle(data: object): void } };
+      };
+      actions.InteractionCreate.handle(structuredClone(raw));
+    }
   }
 
   /** Waits until neither the bot nor the service has anything left to do. */
@@ -419,6 +434,15 @@ export class FakeDiscord {
       await new Promise((resolve) => setImmediate(resolve));
       if (this.active > 0) quiet = 0;
     }
+  }
+
+  /** Waits for something discord.js is holding back, such as after a 429. */
+  async until(done: () => boolean, forMs = 10_000): Promise<void> {
+    for (const end = Date.now() + forMs; !done(); ) {
+      if (Date.now() > end) throw new Error("It never happened");
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    await this.idle();
   }
 
   person(id: string, options: { roles?: string[]; permissions?: bigint } = {}): Person {

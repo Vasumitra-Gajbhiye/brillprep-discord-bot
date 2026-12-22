@@ -32,6 +32,7 @@ import {
   deliver,
   hostOf,
   isGone,
+  wasForbidden,
   wasRejected,
   type AnyInteraction,
   type Component,
@@ -112,6 +113,7 @@ export async function postChallenge(deps: Deps, i: Component, ref: string): Prom
   const channel = channelName(i, escapeMarkdown);
   const missing = missingPermissions(i, deps.config.messageFormat);
   if (missing.length) {
+    deps.note("missing_permission");
     await change(i, (before) => withHostNote(before, COPY.missingPermissions(channel, missing)));
     return;
   }
@@ -140,6 +142,7 @@ export async function postChallenge(deps: Deps, i: Component, ref: string): Prom
     message = await sendCard(deps, i, card);
   } catch (error) {
     deps.log.error("post_failed", describeError(error));
+    deps.note(wasForbidden(error) ? "missing_permission" : "post_failed");
     const closed = await deps.api.closeCard(host, ref);
     if (!closed.ok) deps.log.error("unposted_card_left_open");
     await deliver(deps, i, reply, hostSwapNotice(COPY.sendFailed(channel)));
@@ -184,6 +187,7 @@ async function close(
     // Someone deleted the message, so there is nothing left to change.
     if (!isGone(error)) {
       deps.log.error("close_edit_failed", describeError(error));
+      if (wasForbidden(error)) deps.note("missing_permission");
       return notice(COPY.closedNotUpdated(channelName(i, escapeMarkdown)), retry);
     }
   }

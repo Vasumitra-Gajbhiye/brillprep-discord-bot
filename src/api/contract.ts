@@ -125,6 +125,7 @@ export const meData = z.object({
 export type Me = z.infer<typeof meData>;
 
 export const forgetData = z.object({ forgotten: z.literal(true) });
+export const totalsData = z.object({ received: z.literal(true) });
 
 export const KNOWN_REASONS = [
   "SCOPE_NOT_ALLOWED",

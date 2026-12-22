@@ -134,7 +134,23 @@ export class FakeService {
     return Response.json(body, { status });
   }
 
+  /** The day totals sent so far, as the service keeps them: the highest of each. */
+  readonly totals = new Map<string, number>();
+
   private reply(path: string, body: Request): Reply {
+    if (path === "/totals") {
+      const { run, days } = body as unknown as {
+        run: string;
+        days: { date: string; counts: Record<string, number> }[];
+      };
+      for (const { date, counts } of days) {
+        for (const [total, count] of Object.entries(counts)) {
+          const key = `${run} ${date} ${total}`;
+          this.totals.set(key, Math.max(this.totals.get(key) ?? 0, count));
+        }
+      }
+      return { status: 200, body: { data: { received: true } } };
+    }
     const id = /^\d{17,20}$/;
     const ids = [
       body.interactionId,

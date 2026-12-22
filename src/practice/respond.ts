@@ -20,6 +20,7 @@ import {
   type View,
 } from "../discord/view";
 import { describeError, type Log } from "../log";
+import type { Total } from "../totals";
 
 export type Component =
   | ButtonInteraction<"cached" | "raw">
@@ -33,6 +34,8 @@ export type Deps = {
   api: PracticeApi;
   config: Pick<Config, "messageFormat" | "privateResult">;
   log: Log;
+  /** Counts something about this reply, once however often it happens. */
+  note: (total: Total) => void;
 };
 
 const NO_MENTIONS = { parse: [] };
@@ -66,6 +69,15 @@ export const wasRejected = (error: unknown) =>
 /** The message was dismissed or deleted before we could change it. */
 export const isGone = (error: unknown) =>
   error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownMessage;
+
+/** Discord says the bot may not do this here. */
+export const wasForbidden = (error: unknown) =>
+  error instanceof DiscordAPIError && error.status === 403;
+
+/** Another copy of the bot took this click, as one does for a moment in a restart. */
+export const isTaken = (error: unknown) =>
+  error instanceof DiscordAPIError &&
+  error.code === RESTJSONErrorCodes.InteractionHasAlreadyBeenAcknowledged;
 
 /** Where this interaction's answer goes, once Discord has been told to wait. */
 export type Reply = {

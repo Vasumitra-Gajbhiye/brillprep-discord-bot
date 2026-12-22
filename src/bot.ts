@@ -3,8 +3,10 @@ import {
   Events,
   GatewayIntentBits,
   MessageFlags,
+  RESTEvents,
   type ClientOptions,
   type Interaction,
+  type RateLimitData,
 } from "discord.js";
 import { LETTERS } from "./api/contract";
 import { CHALLENGE, CLOSE_CARD, FORGET, ME, PHYSICS } from "./commands";
@@ -25,6 +27,7 @@ import {
   followUp,
   isGone,
   isPrivate,
+  isTaken,
   type Component,
   type Deps,
 } from "./practice/respond";
@@ -43,6 +46,7 @@ import {
   showReportMenu,
   startPractice,
 } from "./practice/student";
+import { SLOW_MS, watched, type Tally, type Total } from "./totals";
 
 async function handleComponent(deps: Deps, i: Component): Promise<void> {
   const id = parseId(i.customId);
@@ -114,6 +118,23 @@ async function oneAtATime(busy: Set<string>, i: Component, run: () => Promise<vo
   }
 }
 
+/** Runs one click or command, and adds what happened to the day's totals once. */
+async function counted(
+  { tally, ...deps }: BotDeps,
+  run: (deps: Deps) => Promise<void>,
+): Promise<void> {
+  const seen = new Set<Total>();
+  const note = (total: Total) => void seen.add(total);
+  const started = tally.now();
+  try {
+    await run({ ...deps, note, api: watched(deps.api, note) });
+  } finally {
+    if (seen.size && tally.now() - started > SLOW_MS) note("slow_replies");
+    if (seen.has("failed_replies")) note("replies");
+    for (const total of seen) tally.add(total);
+  }
+}
+
 async function handle(deps: Deps, busy: Set<string>, i: Interaction): Promise<void> {
   if (i.isAutocomplete() || i.isModalSubmit()) return;
   if (!i.inGuild()) {
@@ -138,6 +159,11 @@ async function handle(deps: Deps, busy: Set<string>, i: Interaction): Promise<vo
   } catch (error) {
     // Nobody is waiting on a message that has gone. A saved answer is still saved.
     if (isGone(error)) return;
+    if (isTaken(error)) {
+      deps.log.warn("another_copy_answered");
+      return;
+    }
+    deps.note("failed_replies");
     deps.log.error("interaction_failed", describeError(error));
     // Discord has shown "thinking" or a locked card. Don't leave it at that.
     if ((i.deferred || i.replied) && !i.isUserContextMenuCommand()) {
@@ -147,17 +173,43 @@ async function handle(deps: Deps, busy: Set<string>, i: Interaction): Promise<vo
   }
 }
 
-export function createBot(deps: Deps, options: Partial<ClientOptions> = {}): Client {
+/**
+ * discord.js holds everything to 50 a second by default. Discord's own limit
+ * leaves out private replies, which are nearly all the bot sends, so that would
+ * only keep students in a busy channel waiting.
+ */
+const REQUESTS_PER_SECOND = 500;
+
+/**
+ * Discord can hold a channel for minutes. A question that turned up after the
+ * host had given up would be a surprise, so posting fails instead and says so.
+ * A student's private reply keeps waiting, because it can still arrive.
+ */
+const POST_WAIT_MS = 10_000;
+const giveUpPosting = ({ route, retryAfter }: RateLimitData) =>
+  route.startsWith("/channels/") && retryAfter > POST_WAIT_MS;
+
+export type BotDeps = Omit<Deps, "note"> & { tally: Tally };
+
+export function createBot(deps: BotDeps, options: Partial<ClientOptions> = {}): Client {
   const busy = new Set<string>();
   const client = new Client({
     ...options,
+    rest: {
+      rejectOnRateLimit: giveUpPosting,
+      globalRequestsPerSecond: REQUESTS_PER_SECOND,
+      ...options.rest,
+    },
     intents: [GatewayIntentBits.Guilds],
     allowedMentions: { parse: [] },
   });
   // Without this listener one failed reply would stop the whole bot.
   client.on(Events.Error, (error) => deps.log.error("discord_error", describeError(error)));
+  client.rest.on(RESTEvents.Response, (_request, response) => {
+    if (response.status === 429) deps.tally.add("discord_waits");
+  });
   client.on(Events.InteractionCreate, (interaction) => {
-    handle(deps, busy, interaction).catch((error: unknown) =>
+    counted(deps, (mine) => handle(mine, busy, interaction)).catch((error: unknown) =>
       deps.log.error("reply_failed", describeError(error)),
     );
   });
