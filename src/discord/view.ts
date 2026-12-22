@@ -17,12 +17,13 @@ import {
 import type { MessageFormat } from "../config";
 import { escapeMarkdown, small, unescapeMarkdown } from "./text";
 
+/** Pressing one either tells the bot (`id`) or opens a page (`url`). */
 export type Button = {
-  id: string;
   label: string;
   primary?: boolean;
+  danger?: boolean;
   disabled?: boolean;
-};
+} & ({ id: string; url?: undefined } | { url: string; id?: undefined });
 
 export type Block =
   /** `text` is Discord markdown, already escaped. */
@@ -65,13 +66,12 @@ const blockText = (block: Block & { type: "text" }) =>
 function row(buttons: Button[]): APIActionRowComponent<APIComponentInMessageActionRow> {
   return {
     type: ComponentType.ActionRow,
-    components: buttons.map((button) => ({
-      type: ComponentType.Button,
-      custom_id: button.id,
-      label: button.label,
-      style: button.primary ? ButtonStyle.Primary : ButtonStyle.Secondary,
-      disabled: button.disabled ?? false,
-    })),
+    components: buttons.map(({ id, url, label, primary, danger, disabled = false }) => {
+      const look = { type: ComponentType.Button, label, disabled } as const;
+      if (url !== undefined) return { ...look, style: ButtonStyle.Link, url };
+      const style = danger ? ButtonStyle.Danger : ButtonStyle.Secondary;
+      return { ...look, style: primary ? ButtonStyle.Primary : style, custom_id: id };
+    }),
   };
 }
 
@@ -194,18 +194,22 @@ export const formatOf = (message: MessageLike): MessageFormat =>
   hasFlag(message, MessageFlags.IsComponentsV2) ? "layout" : "embed";
 
 function readButtons(components: APIComponentInMessageActionRow[]): Button[] {
-  return components.flatMap((component) =>
-    component.type === ComponentType.Button && "custom_id" in component
-      ? [
-          {
-            id: component.custom_id,
-            label: component.label ?? "",
-            primary: component.style === ButtonStyle.Primary,
-            disabled: component.disabled ?? false,
-          },
-        ]
-      : [],
-  );
+  return components.flatMap((component): Button[] => {
+    if (component.type !== ComponentType.Button || component.style === ButtonStyle.Premium) {
+      return [];
+    }
+    const { label = "", disabled = false } = component;
+    if (component.style === ButtonStyle.Link) return [{ url: component.url, label, disabled }];
+    return [
+      {
+        id: component.custom_id,
+        label,
+        primary: component.style === ButtonStyle.Primary,
+        danger: component.style === ButtonStyle.Danger,
+        disabled,
+      },
+    ];
+  });
 }
 
 function readComponent(component: APIMessageComponent): Block[] {

@@ -5,6 +5,7 @@
  */
 import {
   ApplicationCommandType,
+  ButtonStyle,
   ComponentType,
   InteractionType,
   MessageFlags,
@@ -70,6 +71,16 @@ const invalid = (message: string) => new Rejected(400, 50035, message);
 
 type AnyComponent = APIMessageTopLevelComponent | APIComponentInContainer;
 
+type Control = {
+  type: ComponentType;
+  style?: ButtonStyle;
+  custom_id?: string;
+  url?: string;
+  label?: string;
+  disabled?: boolean;
+  options?: { value: string; label: string }[];
+};
+
 /** Every component in the message, with rows and boxes opened up. */
 export function flatten(components: readonly AnyComponent[]): AnyComponent[] {
   return components.flatMap((component) => [
@@ -117,8 +128,24 @@ function check(message: Message): void {
     if (component.type === ComponentType.ActionRow && component.components.length > 5) {
       throw invalid("More than 5 buttons in a row");
     }
-    const { custom_id: id, label } = component as unknown as Record<string, string | undefined>;
+    const { type, style, custom_id: id, label, url, options } = component as unknown as Control;
     if (label && label.length > 80) throw invalid("Label too long");
+    if (type === ComponentType.Button) {
+      const isLink = style === ButtonStyle.Link;
+      if (isLink !== (url !== undefined) || isLink === (id !== undefined)) {
+        throw invalid("A button has a link or an ID, never both");
+      }
+      if (url && (!url.startsWith("https://") || url.length > 512)) throw invalid("Bad link");
+    }
+    if (options) {
+      if (options.length < 1 || options.length > 25) throw invalid("1 to 25 options");
+      if (new Set(options.map(({ value }) => value)).size < options.length) {
+        throw invalid("Option value used twice");
+      }
+      if (options.some((option) => !option.label || option.label.length > 100)) {
+        throw invalid("Bad option label");
+      }
+    }
     if (id === undefined) continue;
     if (id.length < 1 || id.length > 100) throw invalid("Bad custom ID length");
     if (ids.has(id)) throw invalid("Custom ID used twice");
@@ -420,17 +447,23 @@ export function wordsOn(message: Message): string {
   return parts.filter(Boolean).join("\n");
 }
 
-type Control = { type: number; custom_id: string; label?: string; disabled?: boolean };
-
 const controlsOn = (message: Message) =>
   flatten(message.components).filter(
-    (component) => "custom_id" in component,
+    (component) => "custom_id" in component || "url" in component,
   ) as unknown as Control[];
+
+/** Where each button that opens a page goes. */
+export const linksOn = (message: Message): string[] =>
+  controlsOn(message).flatMap(({ url }) => url ?? []);
+
+/** What the open menu offers. */
+export const optionsOn = (message: Message): string[] =>
+  controlsOn(message).flatMap(({ options = [] }) => options.map(({ label }) => label));
 
 /** Button labels in order. A button that can't be pressed is in brackets. */
 export const buttonsOn = (message: Message): string[] =>
   controlsOn(message)
-    .filter(({ type }) => type === (ComponentType.Button as number))
+    .filter(({ type }) => type === ComponentType.Button)
     .map(({ label = "", disabled }) => (disabled ? `(${label})` : label));
 
 export class Person {
@@ -487,6 +520,7 @@ export class Person {
     const button = controlsOn(message).find((control) => control.label === label);
     if (!button) throw new Error(`No "${label}" button on: ${buttonsOn(message).join(", ")}`);
     if (button.disabled) throw new Error(`"${label}" can't be pressed`);
+    if (button.custom_id === undefined) throw new Error(`"${label}" opens a page`);
     this.tapId(message, button.custom_id);
   }
 
@@ -504,9 +538,7 @@ export class Person {
   }
 
   async choose(message: Message, value: string): Promise<Message> {
-    const menu = controlsOn(message).find(
-      ({ type }) => type === (ComponentType.StringSelect as number),
-    );
+    const menu = controlsOn(message).find(({ type }) => type === ComponentType.StringSelect);
     if (!menu || menu.disabled) throw new Error("No open menu");
     const data = {
       custom_id: menu.custom_id,

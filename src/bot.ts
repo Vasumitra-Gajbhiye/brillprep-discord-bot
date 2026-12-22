@@ -7,7 +7,7 @@ import {
   type Interaction,
 } from "discord.js";
 import { LETTERS } from "./api/contract";
-import { CHALLENGE, CLOSE_CARD, PHYSICS } from "./commands";
+import { CHALLENGE, CLOSE_CARD, FORGET, ME, PHYSICS } from "./commands";
 import { parseId } from "./discord/ids";
 import { render } from "./discord/view";
 import { describeError } from "./log";
@@ -30,10 +30,16 @@ import {
 } from "./practice/respond";
 import {
   answer,
+  askToForget,
   finish,
+  forget,
   hideReportMenu,
+  keep,
+  moveOn,
   myResult,
+  openResult,
   sendReport,
+  showMe,
   showReportMenu,
   startPractice,
 } from "./practice/student";
@@ -55,9 +61,24 @@ async function handleComponent(deps: Deps, i: Component): Promise<void> {
     case "reportPick":
       return sendReport(deps, i, id.ref);
     case "finish":
-      return finish(i);
+      return finish(i, id.extra);
     case "fresh":
       return startPractice(deps, i);
+    case "retry":
+      return moveOn(deps, i, id.ref, { intent: "retry", cardRef: id.ref });
+    case "guessed":
+      return moveOn(deps, i, id.ref, { intent: "retry", cardRef: id.ref, guessed: true });
+    case "check":
+    case "practice":
+      return moveOn(deps, i, id.ref, { intent: id.verb });
+    case "me":
+      return showMe(deps, i);
+    case "openResult":
+      return openResult(deps, i);
+    case "forget":
+      return forget(deps, i);
+    case "keep":
+      return keep(i);
     case "hostPost":
       return postChallenge(deps, i, id.ref);
     case "hostSwap":
@@ -106,6 +127,8 @@ async function handle(deps: Deps, busy: Set<string>, i: Interaction): Promise<vo
   try {
     if (i.isChatInputCommand()) {
       if (i.commandName === PHYSICS) await startPractice(deps, i);
+      else if (i.commandName === ME) await showMe(deps, i);
+      else if (i.commandName === FORGET) await askToForget(deps, i);
       else if (i.commandName === CHALLENGE) await previewChallenge(deps, i);
     } else if (i.isMessageContextMenuCommand()) {
       if (i.commandName === CLOSE_CARD) await closeFromMessage(deps, i);

@@ -15,6 +15,7 @@ import {
   type APIMessageTopLevelComponent,
 } from "discord.js";
 import { wordsOn, type Message } from "../test/support/fake-discord";
+import { CABLE_CAR, lesson, progress, RETRY } from "../test/support/fake-service";
 import { createWorld } from "../test/support/world";
 
 const NOW = Date.parse("2030-01-16T16:00:00Z");
@@ -67,10 +68,72 @@ async function play(): Promise<void> {
     await second.maya.press(open, "A"),
   );
 
+  await playLesson();
+
   const embeds = createWorld({ messageFormat: "embed" });
   const plain = await embeds.maya.command("physics");
   scene("embed", "Fallback: /physics as an embed", plain);
   scene("embed-result", "Fallback: its result", await embeds.maya.press(plain, "C"));
+}
+
+/** From a missed question to the check, with every way of stopping. */
+async function playLesson(): Promise<void> {
+  const { service, maya, post } = createWorld();
+  const { result } = lesson.missedChallenge.data;
+  const check = { ...CABLE_CAR, ref: lesson.solvedCheck.data.result.cardRef };
+  const web = {
+    label: "Try a graph on BrillPrep",
+    url: "https://example.test/sample/motion-graph",
+  };
+  service.matched.check = { card: check, stock: "available" };
+  service.results.set(result.cardRef, result);
+  service.results.set(check.ref, lesson.solvedCheck.data.result);
+  service.results.set(RETRY.ref, {
+    ...lesson.solvedRetry.data.result,
+    actions: ["practice", "web", "working", "report", "finish"],
+    continuation: web,
+  });
+  const shared = await post();
+  const missed = await maya.press(shared, "B");
+  scene("missed", "Maya: a miss, with one way forward", shared, missed);
+  const again = await maya.press(missed, "Try another like this");
+  scene("again", "Maya: another like it", missed, again);
+  await maya.press(again, "D");
+  scene("again-result", "Maya: got it this time, with the web link on", again);
+
+  const correct = lesson.correctChallenge.data.result;
+  service.results.set(result.cardRef, correct);
+  const guess = await maya.press(shared, "C");
+  scene("correct", "Maya: right, but was it a guess?", guess);
+  const thanks = await maya.press(guess, "I guessed");
+  scene("guessed", "Maya: after I guessed", guess, thanks);
+
+  service.results.set(result.cardRef, result);
+  const from = { topic: "motion", from: "2030-01-19T00:00:00.000Z" };
+  service.matched.retry = { card: null, stock: "empty", bookedCheck: from };
+  const none = await maya.press(shared, "B");
+  await maya.press(none, "Try another like this");
+  scene("no-match", "Maya: no other question on the idea", none);
+  await maya.press(none, "Finish");
+  scene("finish", "Maya: after Finish, a check booked", none);
+
+  service.me = lesson.meWithDueCheck.data;
+  const offer = await maya.command("physics");
+  scene("offer", "Maya: back three days or a month later", offer);
+  const panel = await maya.command("me");
+  scene("me-check", "Maya: /me with a check ready", panel);
+  await maya.press(offer, "Try the motion check");
+  await maya.press(offer, "B");
+  scene("check-result", "Maya: the check, answered", offer);
+
+  service.me = progress.meWithHistory.data;
+  scene("me", "Maya: /me", await maya.command("me"));
+  service.me = progress.meNewStudent.data;
+  scene("me-new", "Maya: /me before any answer", await maya.command("me"));
+  const ask = await maya.command("forget");
+  scene("forget", "Maya: /forget", ask);
+  await maya.press(ask, "Delete my records");
+  scene("forgotten", "Maya: deleted", ask);
 }
 
 /* -------------------------------- drawing -------------------------------- */
@@ -80,6 +143,10 @@ const escape = (text: string) =>
 
 function time(seconds: number, style: string): string {
   if (style === "R") return `${Math.round((NOW / 1000 - seconds) / 86_400)} days ago`;
+  if (style === "D") {
+    const options = { dateStyle: "long", timeZone: "UTC" } as const;
+    return new Date(seconds * 1000).toLocaleDateString("en-GB", options);
+  }
   return new Date(seconds * 1000).toISOString().slice(11, 16);
 }
 
@@ -147,8 +214,10 @@ function draw(component: Component): string {
             return `<div class="menu"><div class="hint">${escape(item.placeholder ?? "")} ⌄</div>${options}</div>`;
           }
           if (item.type !== ComponentType.Button || !("label" in item)) return "";
-          const primary = item.style === ButtonStyle.Primary ? ' class="primary"' : "";
-          return `<button${primary}${item.disabled ? " disabled" : ""}>${escape(item.label ?? "")}</button>`;
+          const look = { [ButtonStyle.Primary]: "primary", [ButtonStyle.Danger]: "danger" };
+          const style = look[item.style as keyof typeof look] ?? "";
+          const label = `${escape(item.label ?? "")}${item.style === ButtonStyle.Link ? " ↗" : ""}`;
+          return `<button class="${style}"${item.disabled ? " disabled" : ""}>${label}</button>`;
         })
         .join("")}</div>`;
     default:
@@ -201,7 +270,7 @@ article{display:grid;grid-template-columns:40px 1fr;gap:0 12px;padding:8px 12px}
 hr{width:100%;border:0;border-top:1px solid var(--line);margin:4px 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
 button{font:500 14px/18px inherit;font-family:inherit;min-width:60px;padding:8px 16px;border:0;border-radius:8px;background:var(--button);color:var(--button-text)}
-button.primary{background:#5865f2;color:#fff}button:disabled{opacity:.5}
+button.primary{background:#5865f2;color:#fff}button.danger{background:#d22d39;color:#fff}button:disabled{opacity:.5}
 .w320 article{grid-template-columns:36px 1fr;gap:0 10px;padding:4px 10px}.w320 .avatar{width:36px;height:36px}.w320 button{min-width:48px;padding:8px 12px}
 .menu{border:1px solid var(--line);border-radius:8px;width:100%}.menu div{padding:8px 12px}.menu .hint{color:var(--muted);border-bottom:1px solid var(--line)}
 figure{margin:0;position:relative}svg{width:100%;border-radius:8px;display:block;font:12px Arial}figure i{position:absolute;left:8px;bottom:8px;background:#000b;color:#fff;font:700 11px sans-serif;padding:3px 6px;border-radius:4px}`;
@@ -225,6 +294,7 @@ for (const s of document.querySelectorAll("section")) {
 </script>`;
 
 async function main(): Promise<void> {
+  Date.now = () => NOW;
   await play();
   mkdirSync("preview", { recursive: true });
   const file = resolve("preview/index.html");

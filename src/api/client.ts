@@ -5,7 +5,10 @@ import {
   cardData,
   cardStateData,
   errorBody,
+  forgetData,
   KNOWN_REASONS,
+  meData,
+  nextData,
   reportData,
   resultData,
   type Letter,
@@ -24,6 +27,12 @@ export type Student = {
 export type Host = Student & {
   actor: { discordUserId: string; roleIds: string[]; canManageGuild: boolean };
 };
+
+/** What a student asked for. Only the service knows whether it is free. */
+export type NextRequest =
+  | { intent: "retry"; cardRef: string; guessed?: true }
+  | { intent: "check" }
+  | { intent: "practice" };
 
 const TIMEOUT_MS = 5_000;
 const RETRY_DELAYS_MS = [250, 1_000];
@@ -88,7 +97,12 @@ export function createPracticeApi(options: Options) {
     return {
       outcome: {
         ok: false,
-        problem: { reason, limit: details?.limit, resetsAt: details?.resetsAt },
+        problem: {
+          reason,
+          limit: details?.limit,
+          resetsAt: details?.resetsAt,
+          continuation: details?.continuation,
+        },
       },
       retryAfter: reason === "TOO_FAST" ? (details?.retryAfterSeconds ?? 1) : undefined,
     };
@@ -126,6 +140,11 @@ export function createPracticeApi(options: Options) {
     result: (who: Student, cardRef: string) => call("/results", resultData, { ...who, cardRef }),
     report: (who: Student, cardRef: string, type: ReportType) =>
       call("/reports", reportData, { ...who, cardRef, type }),
+    next: (who: Student, request: NextRequest) => call("/next", nextData, { ...who, ...request }),
+    me: (who: Student) => call("/me", meData, who),
+    /** One try, for when the student is waiting for something else. */
+    glance: async (who: Student) => (await attempt("/me", meData, who)).outcome,
+    forget: (who: Student) => call("/forget", forgetData, who),
   };
 }
 

@@ -1,0 +1,177 @@
+{
+  "about": "Synthetic examples of the states Phase 4 adds to contract v1. The tests in discord-progress.route.test.ts compare them with the real responses. Safe to copy into the public bot repo. No-break spaces are written as ordinary ones, as in contract-v1.json.",
+  "requests": {
+    "me": {
+      "path": "/api/discord/v1/me",
+      "body": {
+        "interactionId": "900000000000000010",
+        "actor": { "discordUserId": "100000000000000001" },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        }
+      }
+    },
+    "forget": {
+      "path": "/api/discord/v1/forget",
+      "body": {
+        "interactionId": "900000000000000011",
+        "actor": { "discordUserId": "100000000000000001" },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        }
+      }
+    }
+  },
+  "responses": {
+    "meNewStudent": {
+      "data": {
+        "allowance": {
+          "limit": 3,
+          "used": 0,
+          "remaining": 3,
+          "resetsAt": "2030-01-08T00:00:00.000Z"
+        },
+        "openCard": null,
+        "recent": []
+      }
+    },
+    "privateCardAskedForAgain": {
+      "data": {
+        "card": {
+          "ref": "Syn0Private00000000001",
+          "kind": "private",
+          "state": "open",
+          "label": "9702 · Paper 1 practice · Motion",
+          "source": "BrillPrep Original",
+          "stem": [
+            {
+              "type": "text",
+              "text": "A tram slows down uniformly from 14 m s⁻¹ to 6 m s⁻¹ in 5.0 s."
+            },
+            { "type": "text", "text": "How far does it travel in this time?" }
+          ],
+          "choices": [
+            { "letter": "A", "text": "20 m" },
+            { "letter": "B", "text": "35 m" },
+            { "letter": "C", "text": "50 m" },
+            { "letter": "D", "text": "70 m" }
+          ],
+          "expiresAt": "2030-01-08T15:02:11.000Z",
+          "resumed": true
+        },
+        "stock": "available"
+      }
+    },
+    "answerThatUsedOne": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0Private00000000001",
+          "correct": true,
+          "selected": "C",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-07T15:02:11.000Z",
+          "note": null,
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            { "type": "text", "text": "Distance = 10 × 5.0 = 50 m." }
+          ],
+          "examTip": null,
+          "actions": ["practice", "working", "report", "finish"],
+          "allowance": {
+            "limit": 3,
+            "used": 1,
+            "remaining": 2,
+            "resetsAt": "2030-01-08T00:00:00.000Z",
+            "counted": true
+          }
+        }
+      }
+    },
+    "allowanceAfterTheLastOne": {
+      "limit": 3,
+      "used": 3,
+      "remaining": 0,
+      "resetsAt": "2030-01-08T00:00:00.000Z",
+      "counted": true
+    },
+    "allowanceOnAFreeAnswer": {
+      "limit": 3,
+      "used": 3,
+      "remaining": 0,
+      "resetsAt": "2030-01-08T00:00:00.000Z",
+      "counted": false
+    },
+    "meWithHistory": {
+      "data": {
+        "allowance": {
+          "limit": 3,
+          "used": 1,
+          "remaining": 2,
+          "resetsAt": "2030-01-08T00:00:00.000Z"
+        },
+        "openCard": {
+          "ref": "Syn0Private00000000003",
+          "kind": "private",
+          "state": "open",
+          "label": "9702 · Paper 1 practice · Motion",
+          "source": "BrillPrep Original",
+          "stem": [
+            {
+              "type": "text",
+              "text": "A tram slows down uniformly from 14 m s⁻¹ to 6 m s⁻¹ in 5.0 s."
+            },
+            { "type": "text", "text": "How far does it travel in this time?" }
+          ],
+          "choices": [
+            { "letter": "A", "text": "20 m" },
+            { "letter": "B", "text": "35 m" },
+            { "letter": "C", "text": "50 m" },
+            { "letter": "D", "text": "70 m" }
+          ],
+          "expiresAt": "2030-01-08T15:04:11.000Z",
+          "resumed": true
+        },
+        "recent": [
+          {
+            "cardRef": "Syn0Private00000000002",
+            "answeredAt": "2030-01-07T15:03:11.000Z",
+            "withdrawn": true
+          },
+          {
+            "cardRef": "Syn0Private00000000001",
+            "answeredAt": "2030-01-07T15:02:11.000Z",
+            "withdrawn": false,
+            "label": "9702 · Paper 1 practice · Motion",
+            "selected": "C",
+            "correct": true
+          }
+        ]
+      }
+    },
+    "forgotten": { "data": { "forgotten": true } }
+  },
+  "errors": {
+    "dailyLimit": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "LIMIT_REACHED",
+          "message": "Daily limit reached",
+          "details": {
+            "reason": "DAILY_LIMIT",
+            "limit": 3,
+            "resetsAt": "2030-01-08T00:00:00.000Z"
+          },
+          "requestId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    }
+  }
+}

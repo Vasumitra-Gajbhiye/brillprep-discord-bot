@@ -1,0 +1,292 @@
+{
+  "about": "Synthetic examples of what Phase 5 adds to contract v1. The tests in discord-return.route.test.ts compare the responses with the real ones. Safe to copy into the public bot repo. No-break spaces are written as ordinary ones, as in contract-v1.json.",
+  "requests": {
+    "retry": {
+      "path": "/api/discord/v1/next",
+      "body": {
+        "interactionId": "900000000000000020",
+        "actor": { "discordUserId": "100000000000000001" },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "intent": "retry",
+        "cardRef": "Syn0LeadTram0000000001"
+      }
+    },
+    "retryAfterAGuess": {
+      "path": "/api/discord/v1/next",
+      "body": {
+        "interactionId": "900000000000000021",
+        "actor": { "discordUserId": "100000000000000001" },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "intent": "retry",
+        "cardRef": "Syn0LeadTram0000000001",
+        "guessed": true
+      }
+    },
+    "check": {
+      "path": "/api/discord/v1/next",
+      "body": {
+        "interactionId": "900000000000000022",
+        "actor": { "discordUserId": "100000000000000001" },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "intent": "check"
+      }
+    },
+    "practice": {
+      "path": "/api/discord/v1/next",
+      "body": {
+        "interactionId": "900000000000000023",
+        "actor": { "discordUserId": "100000000000000001" },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "intent": "practice"
+      }
+    }
+  },
+  "responses": {
+    "missedChallenge": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0LeadTram0000000001",
+          "correct": false,
+          "selected": "B",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-07T15:02:11.000Z",
+          "note": [
+            {
+              "type": "text",
+              "text": "35 m is ½ × 14 × 5.0. That works when the tram stops completely, but here it is still moving at 6 m s⁻¹."
+            }
+          ],
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            { "type": "text", "text": "Distance = 10 × 5.0 = 50 m." }
+          ],
+          "examTip": null,
+          "allowance": {
+            "limit": 3,
+            "used": 0,
+            "remaining": 3,
+            "resetsAt": "2030-01-08T00:00:00.000Z",
+            "counted": false
+          },
+          "bookedCheck": {
+            "topic": "motion",
+            "from": "2030-01-10T00:00:00.000Z"
+          },
+          "actions": ["retry", "working", "report", "finish"]
+        }
+      }
+    },
+    "retryCard": {
+      "data": {
+        "card": {
+          "ref": "Syn0RetryVan0000000002",
+          "kind": "private",
+          "state": "open",
+          "label": "9702 · Paper 1 practice · Motion",
+          "source": "BrillPrep Original",
+          "stem": [
+            {
+              "type": "text",
+              "text": "A velocity–time graph for a van is a straight line from 4 m s⁻¹ at 0 s to 10 m s⁻¹ at 6.0 s."
+            },
+            {
+              "type": "text",
+              "text": "How far does the van travel in the 6.0 s?"
+            }
+          ],
+          "choices": [
+            { "letter": "A", "text": "18 m" },
+            { "letter": "B", "text": "24 m" },
+            { "letter": "C", "text": "30 m" },
+            { "letter": "D", "text": "42 m" }
+          ],
+          "expiresAt": "2030-01-08T15:02:11.000Z"
+        },
+        "stock": "available"
+      }
+    },
+    "solvedRetry": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0RetryVan0000000002",
+          "correct": true,
+          "selected": "D",
+          "answer": "D",
+          "answerText": "42 m",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-07T15:06:00.000Z",
+          "note": null,
+          "summary": [{ "type": "text", "text": "Distance = 7 × 6.0 = 42 m." }],
+          "examTip": null,
+          "allowance": {
+            "limit": 3,
+            "used": 0,
+            "remaining": 3,
+            "resetsAt": "2030-01-08T00:00:00.000Z",
+            "counted": false
+          },
+          "comparison": { "missedAt": "2030-01-07T15:02:11.000Z" },
+          "bookedCheck": {
+            "topic": "motion",
+            "from": "2030-01-10T00:00:00.000Z"
+          },
+          "actions": ["working", "report", "finish"]
+        }
+      }
+    },
+    "noMatch": {
+      "data": {
+        "card": null,
+        "stock": "empty",
+        "bookedCheck": { "topic": "motion", "from": "2030-01-10T00:00:00.000Z" }
+      }
+    },
+    "correctChallenge": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0LeadTram0000000001",
+          "correct": true,
+          "selected": "C",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-07T15:06:00.000Z",
+          "note": null,
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            { "type": "text", "text": "Distance = 10 × 5.0 = 50 m." }
+          ],
+          "examTip": null,
+          "allowance": {
+            "limit": 3,
+            "used": 0,
+            "remaining": 3,
+            "resetsAt": "2030-01-08T00:00:00.000Z",
+            "counted": false
+          },
+          "actions": ["guessed", "working", "report", "finish"]
+        }
+      }
+    },
+    "meWithDueCheck": {
+      "data": {
+        "dueCheck": { "topic": "motion", "metAt": "2030-01-07T15:02:11.000Z" },
+        "allowance": {
+          "limit": 3,
+          "used": 0,
+          "remaining": 3,
+          "resetsAt": "2030-01-11T00:00:00.000Z"
+        },
+        "openCard": null,
+        "recent": [
+          {
+            "cardRef": "Syn0RetryVan0000000002",
+            "answeredAt": "2030-01-07T15:06:00.000Z",
+            "withdrawn": false,
+            "label": "9702 · Paper 1 practice · Motion",
+            "selected": "D",
+            "correct": true
+          },
+          {
+            "cardRef": "Syn0LeadTram0000000001",
+            "answeredAt": "2030-01-07T15:02:11.000Z",
+            "withdrawn": false,
+            "label": "9702 · Paper 1 practice · Motion",
+            "selected": "B",
+            "correct": false
+          }
+        ]
+      }
+    },
+    "challengeOnceTheCheckIsDue": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0LeadTram0000000001",
+          "correct": false,
+          "selected": "B",
+          "answer": "C",
+          "answerText": "50 m",
+          "firstAnswer": false,
+          "answeredAt": "2030-01-07T15:02:11.000Z",
+          "note": [
+            {
+              "type": "text",
+              "text": "35 m is ½ × 14 × 5.0. That works when the tram stops completely, but here it is still moving at 6 m s⁻¹."
+            }
+          ],
+          "summary": [
+            {
+              "type": "text",
+              "text": "Average speed = (14 + 6) ÷ 2 = 10 m s⁻¹."
+            },
+            { "type": "text", "text": "Distance = 10 × 5.0 = 50 m." }
+          ],
+          "examTip": null,
+          "allowance": {
+            "limit": 3,
+            "used": 0,
+            "remaining": 3,
+            "resetsAt": "2030-01-11T00:00:00.000Z",
+            "counted": false
+          },
+          "bookedCheck": {
+            "topic": "motion",
+            "from": "2030-01-10T00:00:00.000Z"
+          },
+          "dueCheck": {
+            "topic": "motion",
+            "metAt": "2030-01-07T15:02:11.000Z"
+          },
+          "actions": ["check", "working", "report", "finish"]
+        }
+      }
+    },
+    "solvedCheck": {
+      "data": {
+        "result": {
+          "cardRef": "Syn0CheckCar0000000003",
+          "correct": true,
+          "selected": "B",
+          "answer": "B",
+          "answerText": "8 m/s",
+          "firstAnswer": true,
+          "answeredAt": "2030-01-10T09:00:00.000Z",
+          "note": null,
+          "summary": [
+            { "type": "text", "text": "Average speed = 60 ÷ 5.0 = 12 m s⁻¹." }
+          ],
+          "examTip": null,
+          "allowance": {
+            "limit": 3,
+            "used": 0,
+            "remaining": 3,
+            "resetsAt": "2030-01-11T00:00:00.000Z",
+            "counted": false
+          },
+          "comparison": { "missedAt": "2030-01-07T15:02:11.000Z" },
+          "actions": ["working", "report", "finish"]
+        }
+      }
+    }
+  }
+}

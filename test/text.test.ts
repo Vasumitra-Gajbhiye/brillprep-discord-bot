@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeId, parseId } from "../src/discord/ids";
-import { escapeMarkdown, unescapeMarkdown } from "../src/discord/text";
+import { ago, escapeMarkdown, unescapeMarkdown } from "../src/discord/text";
 import { describeError } from "../src/log";
 import { loadConfig } from "../src/config";
 
@@ -27,9 +27,26 @@ test("button IDs carry a verb and a card, and old ones are recognised as old", (
   assert.equal(makeId("answer", ref, "B"), `bp1:a:${ref}:B`);
   assert.deepEqual(parseId(`bp1:a:${ref}:B`), { verb: "answer", ref, extra: "B" });
   assert.deepEqual(parseId("bp1:n"), { verb: "fresh", ref: "", extra: "" });
+  assert.deepEqual(parseId(`bp1:f:${ref}:12-bW90_-`), { verb: "finish", ref, extra: "12-bW90_-" });
+  // Another go is always about one result, so it needs that result's card.
+  assert.equal(parseId("bp1:y"), null);
+  assert.equal(parseId("bp1:g"), null);
   for (const id of ["question_1_A", "bp1:a", "bp1:zz", `bp2:a:${ref}:B`, "bp1:a:short:B"]) {
     assert.equal(parseId(id), null, id);
   }
+});
+
+test("a menu says how long ago in words", () => {
+  const now = Date.parse("2030-01-10T12:00:00Z");
+  const cases = {
+    "2030-01-10T12:00:30Z": "1 minute ago",
+    "2030-01-10T11:59:50Z": "1 minute ago",
+    "2030-01-10T11:18:00Z": "42 minutes ago",
+    "2030-01-09T12:00:01Z": "23 hours ago",
+    "2030-01-09T12:00:00Z": "1 day ago",
+    "2029-12-10T12:00:00Z": "31 days ago",
+  };
+  for (const [time, words] of Object.entries(cases)) assert.equal(ago(time, now), words);
 });
 
 test("a logged error leaves out the request it came from", () => {

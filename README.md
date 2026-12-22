@@ -6,14 +6,19 @@ The official Discord bot for BrillPrep. Students practise A Level Physics questi
 
 - **A shared question.** A host previews a question and posts it. Everyone sees the same card, and each student gets a private result. A student's tap never changes the card.
 - **Private practice.** `/physics` gives one question only that student can see.
+- **Another go.** After a miss, or an answer they mark as a guess, a student can try a different question on the same idea.
+- **A check later on.** A few days after that, one fresh question on the idea is ready when the student next opens practice. The bot never sends a reminder.
+- **Their own records.** `/me` shows a student's allowance and results, and `/forget` deletes their records.
 - **Worked answers.** Every result shows why the chosen option was tempting, when there is a note for it, and the working.
 - **Reports.** A student can report a problem with a question from its result or a private card.
 
-The bot holds no questions or answers. It asks the BrillPrep API for a card, sends the student's letter, and shows what comes back.
+The bot holds no questions, answers or records. It asks the BrillPrep API for a card, sends the student's letter, and shows what comes back. The API decides what a student may do next and what counts towards the day.
 
 | Command               | Who      | What it does                                        |
 | --------------------- | -------- | --------------------------------------------------- |
 | `/physics`            | Everyone | One private practice question                       |
+| `/me`                 | Everyone | Today's allowance, recent results and a ready check |
+| `/forget`             | Everyone | Delete your practice records, after confirming      |
 | `/challenge`          | Hosts    | Preview a question, then post it, swap it or cancel |
 | **Apps → Close card** | Hosts    | Close a posted card from its own message menu       |
 
@@ -49,7 +54,9 @@ The bot needs **View Channel** and **Send Messages** where hosts post, and **Emb
 | `npm run lint`, `npm run typecheck`, `npm test` | Checks. None of them connects to anything                                    |
 | `npm run preview`                               | Writes `preview/index.html`, a drawing of every message. Connects to nothing |
 
-Add `--hosted-only` when registering to leave out `/physics`.
+Add `--hosted-only` when registering to leave out `/physics`. `/me` and `/forget` stay, so students can still find a check and delete their records.
+
+Register the commands again after an update that adds one. An update that only changes buttons or words doesn't need it.
 
 ## Tests
 
