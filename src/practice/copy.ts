@@ -1,5 +1,5 @@
 /** Every word a student or host reads. */
-import type { Allowance, Problem, RecentResult, ReportType } from "../api/contract";
+import type { Allowance, Continuation, Problem, RecentResult, ReportType } from "../api/contract";
 import { escapeMarkdown as plain, timestamp } from "../discord/text";
 
 export const REPORT_LABELS: Record<ReportType, string> = {
@@ -70,16 +70,26 @@ export const COPY = {
   notACard: "**That isn't a BrillPrep question you can close.**",
 } as const;
 
-const more = (resetsAt: string) => ` · more at ${timestamp(resetsAt, "t")}`;
+/** Where to go at the daily limit, unless the service sends somewhere better. */
+export const WEBSITE: Continuation = {
+  label: "Practise on BrillPrep",
+  url: "https://brillprep.com",
+};
 
-/** Under an answer that used one of today's questions. */
-export const allowanceAfter = ({ limit, remaining, resetsAt }: Allowance) =>
-  (remaining > 0 ? `${remaining} of ${limit} left today` : "That was today's last one") +
-  more(resetsAt);
+/** Always sent with a website button. */
+const keepGoing = (resetsAt?: string) =>
+  `${resetsAt ? `More unlock here at ${timestamp(resetsAt, "t")}. ` : ""}You can keep practising at brillprep.com now.`;
 
-export const allowanceNow = ({ limit, remaining, resetsAt }: Allowance) =>
-  (remaining > 0 ? `${remaining} of ${limit} left today` : `You've done today's ${limit}`) +
-  more(resetsAt);
+/** With the answer that used the last of today's questions. */
+export const lastOne = (resetsAt: string) =>
+  `**That was today's last question. Thanks for practising!**\n${keepGoing(resetsAt)}`;
+
+/** Any other time they have none left. */
+export const noneLeft = (resetsAt?: string) =>
+  `**You've done today's questions. Nice work!**\n${keepGoing(resetsAt)}`;
+
+export const allowanceLeft = ({ limit, remaining, resetsAt }: Allowance) =>
+  `${remaining} of ${limit} left today · more at ${timestamp(resetsAt, "t")}`;
 
 /** One answer in a student's history: "Motion · Correct". */
 export function historyEntry(result: RecentResult): string {
@@ -113,12 +123,8 @@ export function problemText(problem: Problem): string {
       return "**Only a host can do this.**";
     case "TOO_FAST":
       return "**One moment.** Try that again in a few seconds.";
-    case "DAILY_LIMIT": {
-      const unlock = problem.resetsAt
-        ? ` More questions unlock at ${timestamp(problem.resetsAt, "t")}.`
-        : "";
-      return `**You've done today's ${problem.limit ?? "questions"}.** Your worked answers are above.${unlock}`;
-    }
+    case "DAILY_LIMIT":
+      return noneLeft(problem.resetsAt);
     case "UNAVAILABLE":
     case "FAILED":
       return "**Practice is unavailable right now.** Nothing you did was lost.";
