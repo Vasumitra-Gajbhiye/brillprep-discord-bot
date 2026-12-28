@@ -17,7 +17,7 @@ test("two students get their own results and the shared card never changes", asy
   assert.equal(
     spaces(wordsOn(wrong)),
     [
-      "**Not quite. It's C, 50 m.**",
+      "```diff\n- ❌ Not quite\n```\n**It's C, 50 m.**",
       "**Why not B**",
       "35 m is ½ × 14 × 5.0. That works when the tram stops completely, but here it is still moving at 6 m s⁻¹.",
       "**Working**",
@@ -28,7 +28,7 @@ test("two students get their own results and the shared card never changes", asy
   assert.deepEqual(buttonsOn(wrong), ["Report", "Finish"]);
 
   const right = await leo.press(card, "C");
-  assert.match(spaces(wordsOn(right)), /^\*\*Correct\. C, 50 m\.\*\*\n\*\*Working\*\*/);
+  assert.match(spaces(wordsOn(right)), /^```diff\n\+ ✅ Correct\n```\n\*\*C, 50 m\.\*\*\n\*\*Working\*\*/);
 
   assert.deepEqual(card, before);
   assert.deepEqual(buttonsOn(card), LETTERS);
@@ -53,7 +53,7 @@ for (const messageFormat of ["layout", "embed"] as const) {
     await maya.press(await maya.command("physics"), "C");
     const shown = discord.messages.map(wordsOn).join("\n");
     assert.match(shown, /14\u00a0m\u00a0s⁻¹/);
-    assert.match(shown, /42\u00a0m\u2003✓ correct answer/);
+    assert.match(shown, /42\u00a0m\u2003✅ correct answer/);
     assert.doesNotMatch(shown, /\d (?:m|s)(?![\p{L}])|m s⁻¹/u);
   });
 }
@@ -75,7 +75,7 @@ test("tapping again, even another letter, returns the first answer", async () =>
     again,
     /^-# You answered this <t:1894028531:R>\. Your first answer, B, is the one that counts\./,
   );
-  assert.match(spaces(again), /Not quite\. It's C, 50 m\./);
+  assert.match(spaces(again), /Not quite\n```\n\*\*It's C, 50 m\./);
 });
 
 test("two quick taps on a shared card give two replies with the same answer", async () => {
@@ -122,10 +122,10 @@ test("/physics is private, keeps the graph in place and turns into its result", 
   assert.equal(result.id, card.id);
   assert.equal(discord.messages.length, 1);
   const words = spaces(wordsOn(result));
-  assert.match(words, /\*\*C\*\* 30 m ← your answer\n\*\*D\*\* 42 m ✓ correct answer/);
+  assert.match(words, /\*\*C\*\* 30 m ❌ your answer\n\*\*D\*\* 42 m ✅ correct answer/);
   assert.match(
     words,
-    /\[picture: Velocity.*\][\s\S]*Not quite\. It's D, 42 m\.[\s\S]*Why not C[\s\S]*Working[\s\S]*Exam tip/,
+    /\[picture: Velocity.*\][\s\S]*Not quite\n```\n\*\*It's D, 42 m\.[\s\S]*Why not C[\s\S]*Working[\s\S]*Exam tip/,
   );
   assert.deepEqual(buttonsOn(result), ["Report", "Finish"]);
 });
@@ -133,8 +133,8 @@ test("/physics is private, keeps the graph in place and turns into its result", 
 test("a right answer on a private card is marked once", async () => {
   const { maya } = createWorld();
   const result = await maya.press(await maya.command("physics"), "D");
-  assert.match(spaces(wordsOn(result)), /\*\*D\*\* 42 m ✓ your answer, correct\n/);
-  assert.doesNotMatch(wordsOn(result), /←/);
+  assert.match(spaces(wordsOn(result)), /\*\*D\*\* 42 m ✅ your answer, correct\n/);
+  assert.doesNotMatch(wordsOn(result), /❌/);
 });
 
 test("a private card locks and says so while the answer is checked", async () => {
@@ -170,7 +170,7 @@ test("the result can go under a private card instead", async () => {
   assert.equal(result.onlyFor, maya.id);
   assert.deepEqual(buttonsOn(card), ["(A)", "(B)", "(C)", "(D)"]);
   assert.doesNotMatch(wordsOn(card), /Checking/);
-  assert.match(wordsOn(result), /^\*\*Not quite/);
+  assert.match(wordsOn(result), /^```diff\n- ❌ Not quite/);
   assert.equal(discord.messages.length, 2);
 });
 
@@ -197,7 +197,7 @@ test("a timeout on a private card keeps the question and can be retried", async 
   assert.deepEqual(buttonsOn(card), ["(A)", "(B)", "(C)", "(D)", "Try again"]);
   assert.match(wordsOn(card), /The graph shows[\s\S]*Your answer, C, is safe to send again/);
   await maya.press(card, "Try again");
-  assert.match(spaces(wordsOn(card)), /30 m ← your answer[\s\S]*Why not C/);
+  assert.match(spaces(wordsOn(card)), /30 m ❌ your answer[\s\S]*Why not C/);
   assert.doesNotMatch(wordsOn(card), /safe to send again/);
   assert.equal(discord.messages.length, 1);
 });
@@ -466,7 +466,7 @@ test("if Discord refuses layout messages, the same words arrive as an embed", as
   discord.refuseLayout = true;
   const result = await maya.press(card, "B");
   assert.equal(result.flags & MessageFlags.IsComponentsV2, 0);
-  assert.match(spaces(wordsOn(result)), /Not quite\. It's C, 50 m[\s\S]*Why not B[\s\S]*Working/);
+  assert.match(spaces(wordsOn(result)), /Not quite\n```\n\*\*It's C, 50 m[\s\S]*Why not B[\s\S]*Working/);
   assert.equal(logs.filter(({ event }) => event === "layout_rejected").length, 1);
 
   const start = await maya.command("physics");
@@ -505,7 +505,7 @@ test("the whole lesson works as embeds, with the picture described in words", as
   const words = spaces(wordsOn(card));
   assert.match(
     words,
-    /30 m ← your answer\n\*\*D\*\* 42 m ✓ correct answer[\s\S]*Why not C[\s\S]*Working/,
+    /30 m ❌ your answer\n\*\*D\*\* 42 m ✅ correct answer[\s\S]*Why not C[\s\S]*Working/,
   );
   assert.doesNotMatch(words, /safe to send|You can still answer|Checking/);
   assert.equal(words.match(/Picture below/g)!.length, 1);
