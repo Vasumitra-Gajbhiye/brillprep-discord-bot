@@ -8,6 +8,7 @@ The official Discord bot for BrillPrep. Students practise A Level Physics questi
 - **Practice in the channel.** `/physics` gives one question. Everyone in the channel sees the question, the marked result and what follows, but only the student who started it can use its buttons. Anyone else who presses one gets a private note about `/physics`. Practice that starts from a private message, such as `/me`, stays private.
 - **Another go.** After a miss, or an answer they mark as a guess, a student can try a different question on the same idea.
 - **A check later on.** A few days after that, one fresh question on the idea is ready when the student next opens practice. The bot never sends a reminder.
+- **More on the website.** Once a student has used today's questions, the bot says when more unlock and links to [brillprep.com](https://brillprep.com).
 - **Their own records.** `/me` shows a student's allowance and results, and `/forget` deletes their records. Only they see either. `/forget` can't remove messages already in a channel.
 - **Worked answers.** Every result shows why the chosen option was tempting, when there is a note for it, and the working.
 - **Reports.** A student can report a problem with a question from its result or their own question.

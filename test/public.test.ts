@@ -3,7 +3,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MessageFlags } from "discord.js";
 import { commandDefinitions } from "../src/commands";
-import { buttonsOn, optionsOn, wordsOn, type Message } from "./support/fake-discord";
+import {
+  buttonsOn,
+  linksOn,
+  optionsOn,
+  pressableOn,
+  wordsOn,
+  type Message,
+} from "./support/fake-discord";
 import { GRAPH, GRAPH_RESULT, lesson, progress, type Fault } from "./support/fake-service";
 import { createWorld, type World } from "./support/world";
 
@@ -25,8 +32,7 @@ async function leoCannotUse(world: World, message: Message): Promise<void> {
   const before = structuredClone(message);
   const calls = service.calls.length;
   const mayaSaw = maya.sees().length;
-  const labels = buttonsOn(message).filter((label) => !label.startsWith("("));
-  const tries = labels.map((label) => () => leo.press(message, label));
+  const tries = pressableOn(message).map((label) => () => leo.press(message, label));
   if (optionsOn(message).length) tries.push(() => leo.choose(message, "OTHER"));
   assert.ok(tries.length, "there is something to press");
   for (const attempt of tries) {
@@ -143,7 +149,7 @@ for (const messageFormat of ["layout", "embed"] as const) {
     service.faults.push("dailyLimit");
     const limit = await maya.press(offer, "A");
     assert.equal(limit.onlyFor, null);
-    assert.deepEqual(buttonsOn(limit), ["Done"]);
+    assert.deepEqual(buttonsOn(limit), ["Practise on BrillPrep", "Done"]);
     await leoCannotUse(world, limit);
 
     service.privateStock = [null];
@@ -153,6 +159,25 @@ for (const messageFormat of ["layout", "embed"] as const) {
     for (const message of publicOnes(world)) {
       assert.doesNotMatch(wordsOn(message), PRIVATE_WORDS);
     }
+  });
+
+  test(`everyone sees the verdict and that today's questions are done (${messageFormat})`, async () => {
+    const world = newWorld();
+    const { service, maya, leo } = world;
+    const allowance = { limit: 3, used: 3, remaining: 0, resetsAt: "2030-01-08T00:00:00.000Z" };
+    service.results.set(GRAPH.ref, {
+      ...GRAPH_RESULT,
+      actions: ["report", "finish"],
+      allowance: { ...allowance, counted: true },
+    });
+    const card = await maya.command("physics");
+    await maya.press(card, "C");
+    assert.deepEqual(leo.sees(), [card]);
+    const words = wordsOn(leo.latest());
+    assert.match(words, /Not quite[\s\S]*Working/);
+    assert.match(words, /That was today's last question[\s\S]*brillprep\.com/);
+    assert.deepEqual(linksOn(card), ["https://brillprep.com"]);
+    await leoCannotUse(world, card);
   });
 
   test(`a press by someone else never holds up the owner's (${messageFormat})`, async () => {

@@ -516,6 +516,12 @@ const controlsOn = (message: Message) =>
 export const linksOn = (message: Message): string[] =>
   controlsOn(message).flatMap(({ url }) => url ?? []);
 
+/** The buttons that tell the bot something, and can be pressed. */
+export const pressableOn = (message: Message): string[] =>
+  controlsOn(message)
+    .filter((control) => control.type === ComponentType.Button && control.custom_id !== undefined)
+    .flatMap(({ label = "", disabled }) => (disabled ? [] : label));
+
 /** What the open menu offers. */
 export const optionsOn = (message: Message): string[] =>
   controlsOn(message).flatMap(({ options = [] }) => options.map(({ label }) => label));

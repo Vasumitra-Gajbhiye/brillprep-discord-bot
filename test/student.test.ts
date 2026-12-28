@@ -237,8 +237,8 @@ const PROBLEMS: [Fault, RegExp, string[]][] = [
   ["notYourCard", /^\*\*This card belongs to someone else\.\*\*$/, ["Start a fresh question"]],
   [
     "dailyLimit",
-    /^\*\*You've done today's 3\.\*\* Your worked answers are above\. More questions unlock at <t:1894060800:t>\.$/,
-    ["Done"],
+    /^\*\*You've done today's questions\. Nice work!\*\*\nMore unlock here at <t:1894060800:t>\. You can keep practising at brillprep\.com now\.$/,
+    ["Practise on BrillPrep", "Done"],
   ],
 ];
 
@@ -300,27 +300,17 @@ test("/physics recovers when the service is down", async () => {
   assert.deepEqual(buttonsOn(card), [...LETTERS, "Report"]);
 });
 
-test("a card they already had open says so, and an allowance shows when it was used", async () => {
+test("a card they already had open says so, and an answer that used one says what is left", async () => {
   const { service, maya } = createWorld();
   service.privateStock = [{ ...GRAPH, resumed: true }];
   const card = await maya.command("physics");
   assert.match(wordsOn(card), /^-# You still have this one open\./);
 
   const { result } = responses.wrongWithEveryOptionalField.data;
-  const reply = (remaining: number): Fault => ({
-    status: 200,
-    body: {
-      data: { result: { ...result, allowance: { ...result.allowance, counted: true, remaining } } },
-    },
-  });
-  service.faults.push(reply(2));
+  const allowance = { ...result.allowance, counted: true, remaining: 2 };
+  service.faults.push({ status: 200, body: { data: { result: { ...result, allowance } } } });
   await maya.press(card, "B");
   assert.match(wordsOn(card), /-# 2 of 3 left today · more at <t:1894060800:t>$/);
-
-  const last = await maya.command("physics");
-  service.faults.push(reply(0));
-  await maya.press(last, "B");
-  assert.match(wordsOn(last), /-# That was today's last one · more at <t:/);
 });
 
 test("actions this version doesn't know are left out", async () => {

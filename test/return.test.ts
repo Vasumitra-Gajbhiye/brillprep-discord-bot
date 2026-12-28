@@ -349,20 +349,21 @@ test("Next question follows an ordinary answer until the day's last one", async 
 
 test("Next question at the limit or with no stock says which one it was", async () => {
   const { service, maya } = newLesson();
-  for (const [fault, words] of [
-    ["dailyLimit", /You've done today's 3\.\*\* Your worked answers are above\./],
+  for (const [fault, words, buttons] of [
+    ["dailyLimit", /You've done today's questions\. Nice work!/, ["Practise on BrillPrep", "Done"]],
     [
       { status: 200, body: { data: { card: null, stock: "empty" } } },
       /every question we have ready[\s\S]*This isn't a limit/,
+      ["Done"],
     ],
-  ] satisfies [Fault, RegExp][]) {
+  ] satisfies [Fault, RegExp, string[]][]) {
     const card = await maya.command("physics");
     service.faults.push(result(ALSO));
     await maya.press(card, "B");
     service.faults.push(fault);
     const why = await maya.press(card, "Next question");
     assert.match(wordsOn(why), words);
-    assert.deepEqual(buttonsOn(why), ["Done"]);
+    assert.deepEqual(buttonsOn(why), buttons);
     assert.deepEqual(buttonsOn(card), ["Report", "Finish"]);
     assert.match(wordsOn(card), /Working/);
   }
@@ -380,12 +381,12 @@ test("Something new skips the check without a word about it", async () => {
   assert.deepEqual(nextCalls(world), [{ intent: "practice" }]);
 });
 
-test("the check is still offered when today's questions are done, and leads nowhere else", async () => {
+test("the check is still offered when today's questions are done, in place of something new", async () => {
   const { service, maya } = newLesson();
   const { data } = lesson.meWithDueCheck;
   service.me = { ...data, allowance: { ...data.allowance, remaining: 0 } };
   const offer = await maya.command("physics");
-  assert.deepEqual(buttonsOn(offer), [CHECK, "Done"]);
+  assert.deepEqual(buttonsOn(offer), [CHECK, "Practise on BrillPrep", "Done"]);
   await maya.press(offer, CHECK);
   assert.deepEqual(buttonsOn(offer), [...LETTERS, "Report"]);
 });
@@ -564,9 +565,9 @@ test("/me offers a waiting check, and says when today's questions are done", asy
   const world = newLesson();
   const { data } = lesson.meWithDueCheck;
   const panel = await me(world, { ...data, allowance: { ...data.allowance, remaining: 0 } });
-  assert.match(wordsOn(panel), /^\*\*Your practice\*\*\nYou've done today's 3 · more at <t:/);
+  assert.match(wordsOn(panel), /^\*\*Your practice\*\*\n\*\*You've done today's questions\./);
   assert.match(wordsOn(panel), /Your motion check is ready\.\*\* One new question/);
-  assert.deepEqual(buttonsOn(panel), [CHECK, "Done"]);
+  assert.deepEqual(buttonsOn(panel), [CHECK, "Practise on BrillPrep", "Done"]);
   assert.doesNotMatch(wordsOn(panel), SHAMING);
   const check = await world.maya.press(panel, CHECK);
   assert.deepEqual(buttonsOn(check), [...LETTERS, "Report"]);
