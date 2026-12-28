@@ -218,7 +218,7 @@ const PROBLEMS: [Fault, RegExp, string[]][] = [
   ["guildNotAllowed", /^\*\*Practice isn't set up in this channel\.\*\*$/, []],
   [
     "paused",
-    /^\*\*Practice is paused here for now\.\*\* Results you already have still open\.$/,
+    /^\*\*Practice is paused here for now\.\*\* Your past results are saved\.$/,
     [],
   ],
   ["cardNotOpen", /^\*\*This one isn't open yet\.\*\*$/, []],

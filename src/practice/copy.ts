@@ -106,7 +106,7 @@ export function problemText(problem: Problem): string {
     case "CARD_NOT_OPEN":
       return "**This one isn't open yet.**";
     case "PAUSED":
-      return "**Practice is paused here for now.** Results you already have still open.";
+      return "**Practice is paused here for now.** Your past results are saved.";
     case "SCOPE_NOT_ALLOWED":
       return "**Practice isn't set up in this channel.**";
     case "HOST_ONLY":
