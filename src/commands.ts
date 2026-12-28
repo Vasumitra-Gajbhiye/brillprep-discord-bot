@@ -16,7 +16,7 @@ export const CLOSE_CARD = "Close card";
 const inServers = [InteractionContextType.Guild] as const;
 const installed = [ApplicationIntegrationType.GuildInstall] as const;
 
-/** Anyone in the server may use this one, and only they see the reply. */
+/** Anyone in the server may use this one. */
 const forStudents = (name: string, description: string) =>
   new SlashCommandBuilder()
     .setName(name)
@@ -33,7 +33,7 @@ const forStudents = (name: string, description: string) =>
  * student finds a check that is ready, and how they delete their records.
  */
 export function commandDefinitions({ hostedOnly = false } = {}) {
-  const physics = forStudents(PHYSICS, "One practice question, private to you");
+  const physics = forStudents(PHYSICS, "One practice question. Everyone in the channel can see it");
   const me = forStudents(ME, "Your allowance, results and any check that's ready");
   const forget = forStudents(FORGET, "Delete your practice records");
   const challenge = new SlashCommandBuilder()

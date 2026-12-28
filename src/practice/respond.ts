@@ -1,4 +1,7 @@
-/** Sending views to Discord. Every reply here is private to one person. */
+/**
+ * Sending views to Discord. `/physics` and what follows from it is public.
+ * Everything else is private to one person.
+ */
 import {
   DiscordAPIError,
   MessageFlags,
@@ -10,6 +13,7 @@ import {
 } from "discord.js";
 import type { Host, PracticeApi, Student } from "../api/client";
 import type { Config, MessageFormat } from "../config";
+import { parseId } from "../discord/ids";
 import {
   formatOf,
   hasFlag,
@@ -60,7 +64,20 @@ export function hostOf(i: AnyInteraction): Host {
   };
 }
 
-export const isPrivate = (i: Component) => hasFlag(i.message, MessageFlags.Ephemeral);
+const isPrivate = (i: Component) => hasFlag(i.message, MessageFlags.Ephemeral);
+
+/**
+ * Who started this question. Discord puts them on every message that answers an
+ * interaction, follow-ups too, so this survives a restart. Nobody owns a card a
+ * host posted, which isn't an answer to anyone, or a button we didn't write.
+ */
+const ownerOf = (i: Component) =>
+  parseId(i.customId) ? i.message.interactionMetadata?.user.id : undefined;
+
+/** Their own message, public or private. Only this kind is changed by a click. */
+export const isOwn = (i: Component) => isPrivate(i) || ownerOf(i) === i.user.id;
+
+export const isSomeoneElses = (i: Component) => !isOwn(i) && ownerOf(i) !== undefined;
 
 /** Discord read the request and refused it, so sending it again won't help. */
 export const wasRejected = (error: unknown) =>
@@ -79,36 +96,50 @@ export const isTaken = (error: unknown) =>
   error instanceof DiscordAPIError &&
   error.code === RESTJSONErrorCodes.InteractionHasAlreadyBeenAcknowledged;
 
+type Waiting = {
+  /** What their own message shows until the answer comes. */
+  waiting: (before: View) => View;
+  /** Whether everyone in the channel sees a new reply. */
+  isPublic: boolean;
+};
+
 /** Where this interaction's answer goes, once Discord has been told to wait. */
 export type Reply = {
   format: MessageFormat;
-  /** The private message that was clicked, or null when the reply is new. */
+  /** Their own message that was clicked, or null when the reply is new. */
   before: View | null;
+  /** Fixed by Discord from the first reply. No edit can change it. */
+  isPublic: boolean;
 };
 
 /**
- * Tells Discord within its three seconds that we have the click. A private
- * message is changed in place. Anything else gets a new private reply, so a
- * student never changes a public message.
+ * Tells Discord within its three seconds that we have the click. A student's
+ * own message is changed in place and stays as public or private as it was.
+ * Anything else gets a new reply, private unless `isPublic`, so nobody changes
+ * a card that isn't theirs.
  */
 export async function begin(
   deps: Deps,
   i: AnyInteraction,
-  waiting: (before: View) => View = locked,
+  { waiting = locked, isPublic = false }: Partial<Waiting> = {},
 ): Promise<Reply> {
-  if (!i.isMessageComponent() || !isPrivate(i)) {
-    await i.deferReply({ flags: MessageFlags.Ephemeral });
-    return { format: deps.config.messageFormat, before: null };
+  if (!i.isMessageComponent() || !isOwn(i)) {
+    await i.deferReply(isPublic ? {} : { flags: MessageFlags.Ephemeral });
+    return { format: deps.config.messageFormat, before: null, isPublic };
   }
   const message: MessageLike = i.message;
-  const reply = { format: formatOf(message), before: readView(message) };
+  const reply = {
+    format: formatOf(message),
+    before: readView(message),
+    isPublic: !isPrivate(i),
+  };
   await i.update({ ...render(waiting(reply.before), reply.format), allowedMentions: NO_MENTIONS });
   return reply;
 }
 
-/** Changes a private message in one step, with no service call to wait for. */
+/** Changes their own message in one step, with no service call to wait for. */
 export async function change(i: Component, next: (before: View) => View): Promise<void> {
-  if (!isPrivate(i)) throw new Error("Only a private message can be changed by a click");
+  if (!isOwn(i)) throw new Error("Only their own message can be changed by a click");
   const message: MessageLike = i.message;
   await i.update({
     ...render(next(readView(message)), formatOf(message)),
@@ -116,17 +147,17 @@ export async function change(i: Component, next: (before: View) => View): Promis
   });
 }
 
-export async function followUp(
+async function followUp(
   i: AnyInteraction,
   view: View,
-  format: MessageFormat,
+  { format, isPublic }: Pick<Reply, "format" | "isPublic">,
   log: Log,
 ): Promise<void> {
   const send = (as: MessageFormat) => {
     const { flags = 0, ...payload } = render(view, as);
     return i.followUp({
       ...payload,
-      flags: flags | MessageFlags.Ephemeral,
+      flags: isPublic ? flags : flags | MessageFlags.Ephemeral,
       allowedMentions: NO_MENTIONS,
     });
   };
@@ -139,7 +170,27 @@ export async function followUp(
   }
 }
 
-/** Puts the first view where the reply belongs and any others underneath it. */
+/** Tells only the person who pressed, wherever the rest of the reply went. */
+export async function tellPrivately(
+  i: AnyInteraction,
+  view: View,
+  format: MessageFormat,
+  log: Log,
+): Promise<void> {
+  // While a public reply is still "thinking", Discord would put a follow-up
+  // there, for everyone to see. So that reply goes first.
+  if (i.deferred && !i.replied && i.ephemeral === false) {
+    await i.deleteReply().catch((error: unknown) => {
+      if (!isGone(error)) throw error;
+    });
+  }
+  await followUp(i, view, { format, isPublic: false }, log);
+}
+
+/**
+ * Puts the first view where the reply belongs and any others underneath it. A
+ * view for one person never goes on a public message, which stays as it was.
+ */
 export async function deliver(
   deps: Deps,
   i: AnyInteraction,
@@ -148,14 +199,22 @@ export async function deliver(
 ): Promise<void> {
   const edit = (format: MessageFormat) =>
     i.editReply({ ...render(first, format), allowedMentions: NO_MENTIONS });
+  if (first.onlyForThem && reply.isPublic) {
+    if (reply.before) await deliver(deps, i, reply, reply.before, first);
+    else await tellPrivately(i, first, reply.format, deps.log);
+    return;
+  }
   try {
     await edit(reply.format);
   } catch (error) {
     if (reply.format !== "layout" || !wasRejected(error)) throw error;
     deps.log.warn("layout_rejected", describeError(error));
     // A layout message can't become an embed, so that one goes underneath.
-    if (reply.before) await followUp(i, first, "embed", deps.log);
+    if (reply.before) await followUp(i, first, { ...reply, format: "embed" }, deps.log);
     else await edit("embed");
   }
-  for (const view of rest) await followUp(i, view, reply.format, deps.log);
+  for (const view of rest) {
+    const isPublic = reply.isPublic && !view.onlyForThem;
+    await followUp(i, view, { ...reply, isPublic }, deps.log);
+  }
 }

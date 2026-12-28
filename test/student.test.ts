@@ -100,11 +100,11 @@ test("two quick taps on a shared card give two replies with the same answer", as
   assert.match(second!, /Your first answer, B,.*[\s\S]*Why not B/);
 });
 
-test("/physics is private, keeps the graph in place and turns into its result", async () => {
+test("/physics is public, keeps the graph in place and turns into its result", async () => {
   const { discord, maya, leo } = createWorld();
   const card = await maya.command("physics");
-  assert.equal(card.onlyFor, maya.id);
-  assert.equal(leo.sees().length, 0);
+  assert.equal(card.onlyFor, null);
+  assert.deepEqual(leo.sees(), [card]);
   assert.equal(
     spaces(wordsOn(card)),
     [
@@ -113,7 +113,7 @@ test("/physics is private, keeps the graph in place and turns into its result", 
       "[picture: Velocity–time graph: a straight line from 4 m/s at 0 s to 10 m/s at 6.0 s.]",
       "How far does the van travel in the 6.0 s?",
       "**A** 18 m\n**B** 24 m\n**C** 30 m\n**D** 42 m",
-      "-# BrillPrep Original · Only you can see this card",
+      "-# BrillPrep Original · Run /physics for your own question",
     ].join("\n"),
   );
   assert.deepEqual(buttonsOn(card), [...LETTERS, "Report"]);
@@ -167,7 +167,7 @@ test("the result can go under a private card instead", async () => {
   const card = await maya.command("physics");
   const result = await maya.press(card, "C");
   assert.notEqual(result.id, card.id);
-  assert.equal(result.onlyFor, maya.id);
+  assert.equal(result.onlyFor, null);
   assert.deepEqual(buttonsOn(card), ["(A)", "(B)", "(C)", "(D)"]);
   assert.doesNotMatch(wordsOn(card), /Checking/);
   assert.match(wordsOn(result), /^\*\*Not quite/);
@@ -490,7 +490,7 @@ test("a result still arrives when only the finished layout card is refused", asy
   discord.fail = ({ method, body }) => (method === "PATCH" && body.flags ? 400 : undefined);
   const result = await maya.press(card, "C");
   assert.notEqual(result.id, card.id);
-  assert.equal(result.onlyFor, maya.id);
+  assert.equal(result.onlyFor, null);
   assert.match(wordsOn(result), /Not quite[\s\S]*Working/);
 });
 
