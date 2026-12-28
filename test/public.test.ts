@@ -174,7 +174,7 @@ for (const messageFormat of ["layout", "embed"] as const) {
     await maya.press(card, "C");
     assert.deepEqual(leo.sees(), [card]);
     const words = wordsOn(leo.latest());
-    assert.match(words, /Not quite[\s\S]*Working/);
+    assert.match(words, /```diff\n- ❌ Not quite\n```[\s\S]*Working/);
     assert.match(words, /That was today's last question[\s\S]*brillprep\.com/);
     assert.deepEqual(linksOn(card), ["https://brillprep.com"]);
     await leoCannotUse(world, card);
