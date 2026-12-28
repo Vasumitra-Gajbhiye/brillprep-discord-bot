@@ -20,6 +20,7 @@ import { fits, type Block, type Button, type View } from "../discord/view";
 import {
   allowanceLeft,
   COPY,
+  guessedLine,
   historyEntry,
   lastOne,
   NEEDS_FRESH_CARD,
@@ -30,7 +31,11 @@ import {
 } from "./copy";
 
 const GREEN = 0x1f8b4c;
-const GREY = 0x80848e;
+const RED = 0xda373c;
+
+/** Beside words, so colour is never the only sign. An emoji brings its own colour. */
+const RIGHT = "✅";
+const WRONG = "❌";
 
 /** Between a letter and its option, and before a mark. */
 const GAP = "\u2003";
@@ -153,8 +158,12 @@ export const closedCard = (card: Card): View => ({
   ],
 });
 
-/** `above` says why this card came, unless it was open already. */
-export function privateCard(card: Card, above?: string): View {
+/**
+ * A student's own question. The service calls it private because nobody else
+ * can answer it, but everyone sees it when `isPublic`. `above` says why this
+ * card came, unless it was open already.
+ */
+export function privateCard(card: Card, isPublic: boolean, above?: string): View {
   const line = card.resumed ? COPY.resumed : above;
   return {
     ...(line ? { above: small(line) } : {}),
@@ -162,12 +171,12 @@ export function privateCard(card: Card, above?: string): View {
       ...question(card),
       letterRow(card.ref),
       buttons(reportButton(card.ref)),
-      foot(`${plain(card.source)} · Only you can see this card`),
+      foot(`${plain(card.source)} · ${isPublic ? COPY.publicFoot : COPY.privateFoot}`),
     ],
   };
 }
 
-/* ------------- a private card, redrawn from its own message ------------- */
+/* ---------- a student's own card, redrawn from its own message ---------- */
 
 export type PrivateCard = { question: Block[]; foot: Block };
 
@@ -210,9 +219,9 @@ export const failedCard = (card: PrivateCard, ref: string, picked: Letter): View
 function markChoices(blocks: Block[], { selected, answer }: Result): Block[] {
   const mark = (letter: string) => {
     if (letter === answer) {
-      return selected === answer ? "✓ your answer, correct" : "✓ correct answer";
+      return `${RIGHT} ${selected === answer ? "your answer, correct" : "correct answer"}`;
     }
-    return letter === selected ? "← your answer" : "";
+    return letter === selected ? `${WRONG} your answer` : "";
   };
   const line = new RegExp(`^\\*\\*([A-D])\\*\\*${GAP}.*$`, "gm");
   return blocks.map((block) => {
@@ -229,6 +238,14 @@ function markChoices(blocks: Block[], { selected, answer }: Result): Block[] {
 }
 
 /* ------------------------------ the result ------------------------------ */
+
+/**
+ * Green or red words. Discord only colours text inside a code block, and not in
+ * every app. `diff` still reads as words there, where `ansi` can show its raw
+ * codes. The answer stays outside, so values and symbols keep their formatting.
+ */
+const verdictBlock = (correct: boolean) =>
+  `\`\`\`diff\n${correct ? `+ ${RIGHT} Correct` : `- ${WRONG} Not quite`}\n\`\`\``;
 
 /** Their own progress on this idea, never anyone else's. */
 function comparisonLine({ comparison, answeredAt }: Result): Block[] {
@@ -273,7 +290,7 @@ function resultEnd(result: Result): Block[] {
 }
 
 /** The working on its own, in as many messages as it needs. */
-function workingViews(blocks: Block[], format: MessageFormat): View[] {
+function workingViews(blocks: Block[], format: MessageFormat, accent: number): View[] {
   const pieces: Block[] = blocks.flatMap((block) =>
     block.type === "text" ? block.text.split("\n").map(text) : [block],
   );
@@ -286,18 +303,22 @@ function workingViews(blocks: Block[], format: MessageFormat): View[] {
         ? [...current.slice(0, -1), text(`${last.text}\n${piece.text}`)]
         : [...current, piece];
     if (current.length && !fits({ blocks: next }, format)) {
-      views.push({ blocks: current });
+      views.push({ accent, blocks: current });
       current = [piece];
     } else current = next;
   }
-  return [...views, { blocks: current }];
+  return [...views, { accent, blocks: current }];
 }
 
 /**
  * The marked result, usually one message. With `card`, the question stays on
  * top. When it won't all fit, the working moves to a message of its own.
  */
-export function resultViews(result: Result, format: MessageFormat, card?: PrivateCard): View[] {
+export function resultViews(
+  result: Result,
+  format: MessageFormat,
+  { card, isPublic = false }: { card?: PrivateCard; isPublic?: boolean } = {},
+): View[] {
   const { correct, selected, answer, note } = result;
   // An option that is a sentence brings its own full stop.
   const right = `${answer}, ${plain(result.answerText).replace(/\.$/, "")}`;
@@ -311,9 +332,9 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
             ),
           ),
         ]),
-    text(correct ? `**Correct. ${right}.**` : `**Not quite. It's ${right}.**`),
+    text(`${verdictBlock(correct)}\n**${correct ? "" : "It's "}${right}.**`),
     ...comparisonLine(result),
-    ...(result.guessed ? [text(small(COPY.guessed))] : []),
+    ...(result.guessed ? [text(small(guessedLine(isPublic)))] : []),
     ...(correct
       ? []
       : note?.length
@@ -325,17 +346,17 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
     ...(result.examTip?.length ? section("Exam tip", result.examTip) : []),
   ];
   const end = resultEnd(result);
-  const accent = correct ? GREEN : GREY;
+  const accent = correct ? GREEN : RED;
   const top: Block[] = card ? [...markChoices(card.question, result), { type: "rule" }] : [];
 
   const whole: View = { accent, blocks: [...top, ...verdict, ...working, ...end] };
   if (fits(whole, format)) return [whole];
   const short: View = { accent, blocks: [...top, ...verdict, ...end] };
-  if (fits(short, format)) return [short, ...workingViews(working, format)];
+  if (fits(short, format)) return [short, ...workingViews(working, format, accent)];
   if (!card) throw new Error("A result doesn't fit in a Discord message");
   return [
-    { blocks: [...markChoices(card.question, result), card.foot] },
-    ...resultViews(result, format),
+    { accent, blocks: [...markChoices(card.question, result), card.foot] },
+    ...resultViews(result, format, { isPublic }),
   ];
 }
 
@@ -443,9 +464,11 @@ export const problemNotice = (problem: Problem): View => {
   if (problem.reason === "DAILY_LIMIT") {
     return notice(problemText(problem), ...webAndDone(problem.continuation ?? WEBSITE));
   }
-  return notice(problemText(problem));
+  const isSetup = problem.reason === "SCOPE_NOT_ALLOWED" || problem.reason === "UNAVAILABLE";
+  return { ...notice(problemText(problem)), onlyForThem: isSetup };
 };
 
+export const someoneElsesNotice = () => notice(COPY.someoneElses);
 export const expiredNotice = () => problemNotice({ reason: "CARD_NOT_FOUND" });
 export const noStockNotice = (continuation?: Continuation) =>
   notice(COPY.noStock, ...webAndDone(continuation));

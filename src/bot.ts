@@ -13,7 +13,7 @@ import { CHALLENGE, CLOSE_CARD, DAILY_LIMIT, FORGET, ME, PHYSICS } from "./comma
 import { parseId } from "./discord/ids";
 import { render } from "./discord/view";
 import { describeError } from "./log";
-import { closeTarget, expiredNotice, problemNotice } from "./practice/cards";
+import { closeTarget, expiredNotice, problemNotice, someoneElsesNotice } from "./practice/cards";
 import {
   cancelPreview,
   closeFromMessage,
@@ -25,10 +25,11 @@ import { setDailyLimit } from "./practice/settings";
 import {
   begin,
   deliver,
-  followUp,
   isGone,
-  isPrivate,
+  isOwn,
+  isSomeoneElses,
   isTaken,
+  tellPrivately,
   type Component,
   type Deps,
 } from "./practice/respond";
@@ -101,12 +102,12 @@ async function handleComponent(deps: Deps, i: Component): Promise<void> {
 }
 
 /**
- * One click at a time on a private message, so a double tap can't redraw it
- * twice. Two taps on a public card are two students' or one student's own
+ * One click at a time on a student's own message, so a double tap can't redraw
+ * it twice. Two taps on a posted card are two students' or one student's own
  * replies, and the service keeps the first answer.
  */
 async function oneAtATime(busy: Set<string>, i: Component, run: () => Promise<void>) {
-  if (!isPrivate(i)) return run();
+  if (!isOwn(i)) return run();
   if (busy.has(i.message.id)) {
     await i.deferUpdate();
     return;
@@ -156,7 +157,9 @@ async function handle(deps: Deps, busy: Set<string>, i: Interaction): Promise<vo
     } else if (i.isMessageContextMenuCommand()) {
       if (i.commandName === CLOSE_CARD) await closeFromMessage(deps, i);
     } else if (i.isButton() || i.isStringSelectMenu()) {
-      await oneAtATime(busy, i, () => handleComponent(deps, i));
+      // Before anything else, so their press can't answer, use up or hold up a thing.
+      if (isSomeoneElses(i)) await deliver(deps, i, await begin(deps, i), someoneElsesNotice());
+      else await oneAtATime(busy, i, () => handleComponent(deps, i));
     }
   } catch (error) {
     // Nobody is waiting on a message that has gone. A saved answer is still saved.
@@ -170,22 +173,24 @@ async function handle(deps: Deps, busy: Set<string>, i: Interaction): Promise<vo
     // Discord has shown "thinking" or a locked card. Don't leave it at that.
     if ((i.deferred || i.replied) && !i.isUserContextMenuCommand()) {
       const view = problemNotice({ reason: "UNAVAILABLE" });
-      await followUp(i as Component, view, deps.config.messageFormat, deps.log);
+      await tellPrivately(i as Component, view, deps.config.messageFormat, deps.log);
     }
   }
 }
 
 /**
  * discord.js holds everything to 50 a second by default. Discord's own limit
- * leaves out private replies, which are nearly all the bot sends, so that would
- * only keep students in a busy channel waiting.
+ * leaves out replies to interactions, public or private, which are nearly all
+ * the bot sends, so that would only keep students in a busy channel waiting.
+ * discord.js still keeps to the limits Discord sends back for each route.
  */
 const REQUESTS_PER_SECOND = 500;
 
 /**
  * Discord can hold a channel for minutes. A question that turned up after the
  * host had given up would be a surprise, so posting fails instead and says so.
- * A student's private reply keeps waiting, because it can still arrive.
+ * A student's reply, public or private, has a route of its own and keeps
+ * waiting, because it can still arrive.
  */
 const POST_WAIT_MS = 10_000;
 export const giveUpPosting = ({ route, retryAfter }: RateLimitData) =>

@@ -6,7 +6,7 @@ export type Config = {
   serviceKey: string;
   /** Format of new messages. Edits always keep the message's own format. */
   messageFormat: MessageFormat;
-  /** Whether a private card becomes its result, or the result goes below it. */
+  /** Whether a student's own card becomes its result, or the result goes below it. */
   privateResult: "replace" | "below";
 };
 

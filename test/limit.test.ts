@@ -66,7 +66,7 @@ for (const messageFormat of ["layout", "embed"] as const) {
       assert.equal(wordsOn(limit), NONE_LEFT);
       assert.deepEqual(buttonsOn(limit), [label, "Done"]);
       assert.deepEqual(linksOn(limit), [url]);
-      assert.equal(limit.onlyFor, maya.id);
+      assert.equal(limit.onlyFor, null);
     });
 
     test(`Next question with none left leads to the website (${how})`, async () => {

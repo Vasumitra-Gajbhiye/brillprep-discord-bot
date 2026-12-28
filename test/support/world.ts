@@ -64,7 +64,7 @@ export function createWorld(
   const post = async () => {
     const preview = await sam.command("challenge");
     await sam.press(preview, `Post to #physics-p1`);
-    return discord.messages.find(({ onlyFor }) => onlyFor === null)!;
+    return discord.messages.findLast(({ startedBy }) => startedBy === null)!;
   };
   return { discord, service, logs, client, start, api, tally, clock, totals, maya, leo, sam, post };
 }

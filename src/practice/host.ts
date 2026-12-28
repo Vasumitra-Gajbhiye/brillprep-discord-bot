@@ -214,9 +214,11 @@ export async function closeFromMessage(
   i: MessageContextMenuCommandInteraction<"cached" | "raw">,
 ): Promise<void> {
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const reply = { format: deps.config.messageFormat, before: null };
+  const reply = { format: deps.config.messageFormat, before: null, isPublic: false };
   const message: MessageLike & { id: string; author: { id: string } } = i.targetMessage;
-  const ref = message.author.id === i.applicationId ? cardRefOf(readView(message)) : null;
+  // A student's own question in the channel looks the same, but nobody posted it.
+  const isPosted = message.author.id === i.applicationId && !i.targetMessage.interactionMetadata;
+  const ref = isPosted ? cardRefOf(readView(message)) : null;
   const view = ref
     ? await close(deps, i, ref, { format: formatOf(message), messageId: message.id })
     : notice(COPY.notACard);

@@ -5,19 +5,19 @@ The official Discord bot for BrillPrep. Students practise A Level Physics questi
 ## What it does
 
 - **A shared question.** A host previews a question and posts it. Everyone sees the same card, and each student gets a private result. A student's tap never changes the card.
-- **Private practice.** `/physics` gives one question only that student can see.
+- **Practice in the channel.** `/physics` gives one question. Everyone in the channel sees the question, the marked result and what follows, but only the student who started it can use its buttons. Anyone else who presses one gets a private note about `/physics`. Practice that starts from a private message, such as `/me`, stays private.
 - **Another go.** After a miss, or an answer they mark as a guess, a student can try a different question on the same idea.
 - **A check later on.** A few days after that, one fresh question on the idea is ready when the student next opens practice. The bot never sends a reminder.
 - **More on the website.** Once a student has used today's questions, the bot says when more unlock and links to [brillprep.com](https://brillprep.com).
-- **Their own records.** `/me` shows a student's allowance and results, and `/forget` deletes their records.
-- **Worked answers.** Every result shows why the chosen option was tempting, when there is a note for it, and the working.
-- **Reports.** A student can report a problem with a question from its result or a private card.
+- **Their own records.** `/me` shows a student's allowance and results, and `/forget` deletes their records. Only they see either. `/forget` can't remove messages already in a channel.
+- **Worked answers.** Every result is marked in green or red, with words and symbols beside the colour. It shows why the chosen option was tempting, when there is a note for it, and the working.
+- **Reports.** A student can report a problem with a question from its result or their own question.
 
 The bot holds no questions, answers or records. It asks the BrillPrep API for a card, sends the student's letter, and shows what comes back. The API decides what a student may do next and what counts towards the day.
 
 | Command               | Who      | What it does                                        |
 | --------------------- | -------- | --------------------------------------------------- |
-| `/physics`            | Everyone | One private practice question                       |
+| `/physics`            | Everyone | One practice question, public in the channel        |
 | `/me`                 | Everyone | Today's allowance, recent results and a ready check |
 | `/forget`             | Everyone | Delete your practice records, after confirming      |
 | `/challenge`          | Hosts    | Preview a question, then post it, swap it or cancel |
@@ -50,14 +50,14 @@ npm install
 cp .env.example .env
 ```
 
-| Variable              | Needed for           | Notes                                                                                       |
-| --------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
-| `DISCORD_TOKEN`       | Running, registering | The bot's token                                                                             |
-| `CLIENT_ID`           | Registering          | The application ID                                                                          |
-| `BRILLPREP_API_URL`   | Running              | `https://…`, without a path                                                                 |
-| `DISCORD_SERVICE_KEY` | Running              | The key for the practice API                                                                |
-| `MESSAGE_FORMAT`      | Optional             | `layout` (default) or `embed`. An embed puts pictures after the options                     |
-| `PRIVATE_RESULT`      | Optional             | `replace` (default) turns a private card into its result. `below` sends it as a new message |
+| Variable              | Needed for           | Notes                                                                                             |
+| --------------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
+| `DISCORD_TOKEN`       | Running, registering | The bot's token                                                                                   |
+| `CLIENT_ID`           | Registering          | The application ID                                                                                |
+| `BRILLPREP_API_URL`   | Running              | `https://…`, without a path                                                                       |
+| `DISCORD_SERVICE_KEY` | Running              | The key for the practice API                                                                      |
+| `MESSAGE_FORMAT`      | Optional             | `layout` (default) or `embed`. An embed puts pictures after the options                           |
+| `PRIVATE_RESULT`      | Optional             | `replace` (default) turns a student's own card into its result. `below` sends it as a new message |
 
 The bot needs **View Channel** and **Send Messages** where hosts post, and **Embed Links** when it uses embeds. It asks for the `Guilds` intent only and never reads messages. Don't give it Administrator or any other permission.
 
@@ -88,7 +88,7 @@ Each minute it sends the API totals for the day: minutes online, replies, and ho
 
 Add `--hosted-only` when registering to leave out `/physics`. `/me` and `/forget` stay, so students can still find a check and delete their records.
 
-Register the commands again after an update that adds one. An update that only changes buttons or words doesn't need it.
+Register the commands again after an update that adds one or changes its description. An update that only changes buttons or words in messages doesn't need it.
 
 ## Tests
 

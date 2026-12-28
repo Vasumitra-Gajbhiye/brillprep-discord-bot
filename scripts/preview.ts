@@ -46,14 +46,15 @@ async function play(): Promise<void> {
   );
 
   const card = await first.maya.command("physics");
-  scene("physics", "Maya: /physics", card);
+  scene("physics", "Everyone: Maya's /physics", card);
+  scene("not-yours", "Leo: pressing Maya's question", card, await first.leo.press(card, "A"));
   first.service.hold();
   first.maya.tap(card, "C");
   await new Promise((done) => setTimeout(done, 20));
-  scene("checking", "Maya: being checked", card);
+  scene("checking", "Everyone: being checked", card);
   first.service.release();
   await first.discord.idle();
-  scene("physics-result", "Maya: the card becomes its result", card);
+  scene("physics-result", "Everyone: the card becomes its result", card);
 
   const second = createWorld();
   const retry = await second.maya.command("physics");
@@ -211,6 +212,23 @@ function markdown(text: string): string {
   );
 }
 
+/** A `diff` code block, in the colours Discord's own highlighting uses. */
+const diff = (code: string) =>
+  `<pre>${code
+    .split("\n")
+    .map((line) => {
+      const look = { "+": "added", "-": "removed" }[line[0] ?? ""] ?? "";
+      return `<span class="${look}">${escape(line)}</span>`;
+    })
+    .join("\n")}</pre>`;
+
+/** Text with any code block in it. Nothing inside one is read as markdown. */
+const drawText = (text: string) =>
+  text
+    .split(/```diff\n([\s\S]*?)\n```\n?/)
+    .map((part, index) => (index % 2 ? diff(part) : part && markdown(part)))
+    .join("");
+
 /** The fixture's picture has a made-up address, so draw the graph it describes. */
 function graph(alt: string): string {
   const x = (t: number) => 60 + t * 52;
@@ -234,7 +252,7 @@ type Component = APIMessageTopLevelComponent | APIComponentInContainer;
 function draw(component: Component): string {
   switch (component.type) {
     case ComponentType.TextDisplay:
-      return `<div class="text">${markdown(component.content)}</div>`;
+      return `<div class="text">${drawText(component.content)}</div>`;
     case ComponentType.MediaGallery:
       return component.items.map((item) => graph(item.description ?? "")).join("");
     case ComponentType.Separator:
@@ -268,7 +286,7 @@ function draw(component: Component): string {
 const drawEmbed = ({ author, description, image, footer, color }: APIEmbed) =>
   `<div class="box" style="border-left:4px solid #${(color ?? 0x4e5058).toString(16)}">${[
     author && `<div class="small">${escape(author.name)}</div>`,
-    description && `<div class="text">${markdown(description)}</div>`,
+    description && `<div class="text">${drawText(description)}</div>`,
     image && graph(""),
     footer && `<div class="small">${escape(footer.text)}</div>`,
   ]
@@ -281,7 +299,7 @@ function drawMessage(message: Message, all: Message[]): string {
     source &&
     wordsOn(source)
       .split("\n")
-      .find((text) => !/^(-#|\*\*)/.test(text));
+      .find((text) => !/^(-#|\*\*|```|[+-] )/.test(text));
   const above = message.command
     ? `used ${message.command}`
     : line && `<b>BrillPrep</b> ${escape(line)}`;
@@ -293,8 +311,8 @@ function drawMessage(message: Message, all: Message[]): string {
 }
 
 const STYLE = `
-:root{--bg:#313338;--box:#2b2d31;--text:#dbdee1;--muted:#a3a8b1;--line:#3f4147;--button:#4e5058;--button-text:#fff;--private:rgba(88,101,242,.08)}
-.light{--bg:#fff;--box:#f2f3f5;--text:#313338;--muted:#5c5e66;--line:#dcdee1;--button:#e3e5e8;--button-text:#2e3338}
+:root{--bg:#313338;--box:#2b2d31;--text:#dbdee1;--muted:#a3a8b1;--line:#3f4147;--button:#4e5058;--button-text:#fff;--private:rgba(88,101,242,.08);--added:#7ce38b;--removed:#ff8080}
+.light{--bg:#fff;--box:#f2f3f5;--text:#313338;--muted:#5c5e66;--line:#dcdee1;--button:#e3e5e8;--button-text:#2e3338;--added:#1a7f37;--removed:#cf222e}
 body{margin:0;background:#111;font:16px/1.375 "gg sans","Noto Sans",system-ui,sans-serif}
 main{display:flex;flex-wrap:wrap;gap:24px;padding:16px;align-items:flex-start}
 section{background:var(--bg);color:var(--text);padding:8px 0}
@@ -307,6 +325,8 @@ article{display:grid;grid-template-columns:40px 1fr;gap:0 12px;padding:8px 12px}
 .body{min-width:0}.app{background:#5865f2;color:#fff;font-size:10px;padding:1px 4px;border-radius:4px}
 .box{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:14px;margin:4px 0;display:grid;gap:8px;max-width:560px;overflow-wrap:anywhere}
 .small{font-size:13px;color:var(--muted)}
+pre{margin:0 0 6px;padding:7px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font:14px/18px Menlo,Consolas,monospace;white-space:pre-wrap}
+.added{color:var(--added)}.removed{color:var(--removed)}
 hr{width:100%;border:0;border-top:1px solid var(--line);margin:4px 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
 button{font:500 14px/18px inherit;font-family:inherit;min-width:60px;padding:8px 16px;border:0;border-radius:8px;background:var(--button);color:var(--button-text)}

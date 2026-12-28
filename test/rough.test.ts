@@ -34,7 +34,7 @@ test("100 students answer one card at once, and each gets only their own result"
     const mine = privateTo(student);
     assert.equal(mine.length, 1);
     const letter = LETTERS[i % 4]!;
-    const verdict = letter === "C" ? /^\*\*Correct/ : /Not quite/;
+    const verdict = letter === "C" ? /^```diff\n\+ ✅ Correct/ : /Not quite/;
     assert.match(wordsOn(mine[0]!), verdict);
   });
   assert.deepEqual(card, before, "nobody's tap changed the shared card");

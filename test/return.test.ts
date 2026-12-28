@@ -88,7 +88,7 @@ for (const [when, today, resets] of [
       await maya.press(again, "D");
       assert.match(
         spaces(wordsOn(again)),
-        /\*\*Correct\. D, 42 m\.\*\*\n+Earlier this caught you out\. This time you got it, on a new question\./,
+        /\+ ✅ Correct\n```\n\*\*D, 42 m\.\*\*\n+Earlier this caught you out\. This time you got it, on a new question\./,
       );
       assert.deepEqual(buttonsOn(again), ["Report", "Finish"]);
       await maya.press(again, "Finish");
@@ -550,7 +550,7 @@ for (const messageFormat of ["layout", "embed"] as const) {
     const opened = await maya.choose(panel, LEAD_REF);
     assert.notEqual(opened.id, panel.id);
     assert.equal(opened.onlyFor, maya.id);
-    assert.match(wordsOn(opened), /Not quite\. It's C[\s\S]*Working/);
+    assert.match(wordsOn(opened), /Not quite\n```\n\*\*It's C[\s\S]*Working/);
     assert.equal(service.callsTo("/results").at(-1)!.cardRef, LEAD_REF);
     assert.equal(wordsOn(panel), words);
     assert.equal(optionsOn(panel).length, 3);
@@ -604,7 +604,7 @@ test("/forget deletes nothing until it is confirmed", async () => {
   const ask = await maya.command("forget");
   assert.equal(
     wordsOn(ask),
-    "**Delete your practice records?** This deletes your answers, results and today's count, for every server. Reports you sent stay, without anything that links them to you. This can't be undone.",
+    "**Delete your practice records?** This deletes your answers, results and today's count, for every server. Reports you sent stay, without anything that links them to you. Messages already in a channel stay there. This can't be undone.",
   );
   assert.deepEqual(buttonsOn(ask), ["Delete my records", "Keep them"]);
   assert.equal(ask.onlyFor, maya.id);
