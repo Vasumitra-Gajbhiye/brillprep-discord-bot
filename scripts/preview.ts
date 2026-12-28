@@ -70,6 +70,13 @@ async function play(): Promise<void> {
 
   await playLesson();
 
+  const settings = createWorld();
+  scene(
+    "daily-limit",
+    "Admin: /daily-limit",
+    await settings.sam.command("daily-limit", { values: { questions: 5 } }),
+  );
+
   const embeds = createWorld({ messageFormat: "embed" });
   const plain = await embeds.maya.command("physics");
   scene("embed", "Fallback: /physics as an embed", plain);

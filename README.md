@@ -21,8 +21,24 @@ The bot holds no questions, answers or records. It asks the BrillPrep API for a 
 | `/forget`             | Everyone | Delete your practice records, after confirming      |
 | `/challenge`          | Hosts    | Preview a question, then post it, swap it or cancel |
 | **Apps → Close card** | Hosts    | Close a posted card from its own message menu       |
+| `/daily-limit`        | Admins   | Set how many questions a person can answer in a day |
 
 `/challenge` and **Close card** start visible only to people with Manage Server. To let a host role use them, open **Server Settings → Integrations**, choose the bot and add the role to each command. The API makes its own check: only a host role it knows can post, even for someone with Manage Server. Anyone with Manage Server can still close a card.
+
+### The daily limit
+
+Someone with **Manage Server** can change how many private questions each person can answer in a day, from 1 to 50:
+
+```
+/daily-limit questions:5
+```
+
+It applies to that server from the next click, with no restart, and the reply says what the limit is and what it was. It works in any channel of the server. Nobody else sees the command, and the API refuses anyone without Manage Server even if you show it to them in **Integrations**.
+
+- A server that has never used it has the API's own setting, which is 3 unless `DISCORD_DAILY_LIMIT` there says otherwise.
+- Days start at 00:00 UTC. A person's answers count once across every server, against the limit of the server they are in.
+- Lowering it below what someone has already answered means they are done for the day. They keep their results.
+- An API that doesn't have this setting yet leaves the limit alone, and the reply says so.
 
 ## Set up
 
