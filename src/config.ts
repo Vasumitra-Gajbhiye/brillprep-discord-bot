@@ -8,6 +8,8 @@ export type Config = {
   messageFormat: MessageFormat;
   /** Whether a student's own card becomes its result, or the result goes below it. */
   privateResult: "replace" | "below";
+  /** Which commands to register on every start. Hosted only leaves out `/physics`. */
+  registerCommands: "off" | "all" | "hosted-only";
 };
 
 export type Env = Record<string, string | undefined>;
@@ -42,5 +44,6 @@ export function loadConfig(env: Env): Config {
     serviceKey: required(env, "DISCORD_SERVICE_KEY"),
     messageFormat: oneOf(env, "MESSAGE_FORMAT", ["layout", "embed"]),
     privateResult: oneOf(env, "PRIVATE_RESULT", ["replace", "below"]),
+    registerCommands: oneOf(env, "REGISTER_COMMANDS", ["off", "all", "hosted-only"]),
   };
 }

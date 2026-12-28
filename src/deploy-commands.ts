@@ -1,16 +1,18 @@
 /**
- * Registers the slash commands. Never runs as part of starting the bot.
+ * Registers the slash commands by hand. The container does it on every start,
+ * see `REGISTER_COMMANDS`.
  *
  *   npm run commands:register -- --guild <server id>   one server, at once
  *   npm run commands:register -- --global              every server
  *   add --hosted-only to leave out /physics
  */
 import { parseArgs } from "node:util";
-import { REST, Routes } from "discord.js";
+import { REST } from "discord.js";
 import dotenv from "dotenv";
 import { commandDefinitions } from "./commands";
 import { required } from "./config";
 import { describeError } from "./log";
+import { register } from "./register";
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
@@ -24,15 +26,10 @@ async function main(): Promise<void> {
     throw new Error("Say where to register: --guild <server id> or --global");
   }
   dotenv.config({ quiet: true });
-  const clientId = required(process.env, "CLIENT_ID");
+  const appId = required(process.env, "CLIENT_ID");
   const rest = new REST().setToken(required(process.env, "DISCORD_TOKEN"));
   const body = commandDefinitions({ hostedOnly: values["hosted-only"] });
-  await rest.put(
-    values.guild
-      ? Routes.applicationGuildCommands(clientId, values.guild)
-      : Routes.applicationCommands(clientId),
-    { body },
-  );
+  await register(rest, { appId, guildId: values.guild, body });
   console.log(`Registered: ${body.map(({ name }) => name).join(", ")}`);
 }
 
