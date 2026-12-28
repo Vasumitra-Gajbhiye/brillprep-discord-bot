@@ -216,6 +216,8 @@ function asSentBack(message: Message): object {
 export class FakeDiscord {
   readonly messages: Message[] = [];
   readonly calls: Call[] = [];
+  /** The names of the commands registered in each server. */
+  readonly commands = new Map<string, string[]>();
   private readonly interactions = new Map<string, Interaction>();
   private sequence = 0;
   private active = 0;
@@ -323,6 +325,16 @@ export class FakeDiscord {
         return null;
       }
       return asSentBack(this.edit(original, body));
+    }
+
+    const commands = /^\/applications\/\d+\/guilds\/(\d+)\/commands$/.exec(path);
+    if (commands && method === "PUT") {
+      const list = body as unknown as { name: string }[];
+      this.commands.set(
+        commands[1]!,
+        list.map(({ name }) => name),
+      );
+      return list;
     }
 
     const channel = /^\/channels\/(\d+)\/messages(?:\/(\d+))?$/.exec(path);

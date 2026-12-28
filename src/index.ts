@@ -3,6 +3,7 @@ import { createPracticeApi } from "./api/client";
 import { createBot } from "./bot";
 import { loadConfig } from "./config";
 import { consoleLog as log } from "./log";
+import { registerWhenReady } from "./register";
 import { run } from "./run";
 import { createTally } from "./totals";
 
@@ -11,7 +12,9 @@ dotenv.config({ quiet: true });
 const config = loadConfig(process.env);
 const api = createPracticeApi({ ...config, log });
 const tally = createTally();
-const stop = run(createBot({ api, config, log, tally }), config.discordToken, {
+const client = createBot({ api, config, log, tally });
+registerWhenReady(client, config.registerCommands, log);
+const stop = run(client, config.discordToken, {
   api,
   tally,
   log,

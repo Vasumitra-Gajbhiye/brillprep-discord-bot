@@ -58,6 +58,7 @@ cp .env.example .env
 | `DISCORD_SERVICE_KEY` | Running              | The key for the practice API                                                                      |
 | `MESSAGE_FORMAT`      | Optional             | `layout` (default) or `embed`. An embed puts pictures after the options                           |
 | `PRIVATE_RESULT`      | Optional             | `replace` (default) turns a student's own card into its result. `below` sends it as a new message |
+| `REGISTER_COMMANDS`   | Optional             | Commands to register on every start: `off` (default), `all`, or `hosted-only` to leave out `/physics`. The container sets `all` |
 
 The bot needs **View Channel** and **Send Messages** where hosts post, and **Embed Links** when it uses embeds. It asks for the `Guilds` intent only and never reads messages. Don't give it Administrator or any other permission.
 
@@ -86,9 +87,13 @@ Each minute it sends the API totals for the day: minutes online, replies, and ho
 | `npm run lint`, `npm run typecheck`, `npm test` | Checks. None of them connects to anything                                    |
 | `npm run preview`                               | Writes `preview/index.html`, a drawing of every message. Connects to nothing |
 
-Add `--hosted-only` when registering to leave out `/physics`. `/me` and `/forget` stay, so students can still find a check and delete their records.
+The container registers the commands in every server the bot is in each time it starts, so a deploy that adds or changes one needs nothing more. The log says `commands_registered` with the number of servers, or `commands_not_registered` with Discord's error code. Restart the bot after adding it to another server.
 
-Register the commands again after an update that adds one or changes its description. An update that only changes buttons or words in messages doesn't need it.
+`npm run dev` and `npm start` don't register anything unless `REGISTER_COMMANDS` is set. Leave it off on your own machine: with the live bot's token, it would replace the live commands.
+
+To leave out `/physics`, set `REGISTER_COMMANDS=hosted-only` where the container runs. Adding `--hosted-only` when registering by hand does the same, but only until the container next starts. `/me` and `/forget` stay, so students can still find a check and delete their records.
+
+Use either one server or `--global`, not both. Discord shows a command twice when it is registered both ways.
 
 ## Tests
 

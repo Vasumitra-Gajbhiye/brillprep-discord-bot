@@ -73,6 +73,7 @@ test("settings are checked before anything starts", () => {
     apiUrl: "https://service.test",
     messageFormat: "layout",
     privateResult: "replace",
+    registerCommands: "off",
   });
   assert.throws(() => loadConfig({ ...env, DISCORD_SERVICE_KEY: " " }), /DISCORD_SERVICE_KEY/);
   assert.throws(() => loadConfig({ ...env, BRILLPREP_API_URL: "http://service.test" }), /https/);
