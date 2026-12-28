@@ -18,13 +18,15 @@ import { makeId, parseId, type Verb } from "../discord/ids";
 import { ago, escapeMarkdown as plain, small, timestamp } from "../discord/text";
 import { fits, type Block, type Button, type View } from "../discord/view";
 import {
-  allowanceAfter,
-  allowanceNow,
+  allowanceLeft,
   COPY,
   historyEntry,
+  lastOne,
   NEEDS_FRESH_CARD,
+  noneLeft,
   problemText,
   REPORT_LABELS,
+  WEBSITE,
 } from "./copy";
 
 const GREEN = 0x1f8b4c;
@@ -248,10 +250,14 @@ function comparisonLine({ comparison, answeredAt }: Result): Block[] {
   return [text(sameDay ? COPY.overcameToday : COPY.overcame(missedAt))];
 }
 
+/** This answer is one of today's questions, and there are none left. */
+const atLimit = ({ allowance }: Result) => allowance?.counted === true && allowance.remaining <= 0;
+
 /** One way forward at most, and Finish always last. */
 function resultButtons(result: Result): Block {
   const { cardRef: ref, dueCheck, bookedCheck, continuation } = result;
   const offers = (action: string) => result.actions.includes(action);
+  const web = (offers("web") && continuation) || (atLimit(result) && WEBSITE);
   return buttons(
     ...(offers("retry")
       ? [{ id: makeId("retry", ref), label: "Try another like this", primary: true }]
@@ -261,15 +267,22 @@ function resultButtons(result: Result): Block {
           ? [{ id: makeId("practice", ref), label: "Next question", primary: true }]
           : []),
     ...(offers("guessed") ? [{ id: makeId("guessed", ref), label: "I guessed" }] : []),
-    ...(offers("web") && continuation ? [webButton(continuation)] : []),
+    ...(web ? [webButton(web)] : []),
     ...(offers("report") ? [reportButton(ref)] : []),
     // A check that is already waiting says so, whenever its idea was met.
     finishButton(ref, dueCheck ? { topic: dueCheck.topic, from: dueCheck.metAt } : bookedCheck),
   );
 }
 
-const allowanceLine = ({ allowance }: Result): Block[] =>
-  allowance?.counted ? [text(small(allowanceAfter(allowance)))] : [];
+/** What is left of today, small and last. At the limit, the message leads to its button. */
+function resultEnd(result: Result): Block[] {
+  const { allowance, firstAnswer } = result;
+  const row = resultButtons(result);
+  if (!allowance?.counted) return [row];
+  if (!atLimit(result)) return [row, text(small(allowanceLeft(allowance)))];
+  // Any of today's results can be opened again, and only one of them was the last.
+  return [text((firstAnswer ? lastOne : noneLeft)(allowance.resetsAt)), row];
+}
 
 /** The working on its own, in as many messages as it needs. */
 function workingViews(blocks: Block[], format: MessageFormat, accent: number): View[] {
@@ -323,7 +336,7 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
     ...section("Working", result.summary),
     ...(result.examTip?.length ? section("Exam tip", result.examTip) : []),
   ];
-  const end = [resultButtons(result), ...allowanceLine(result)];
+  const end = resultEnd(result);
   const accent = correct ? GREEN : RED;
   const top: Block[] = card ? [...markChoices(card.question, result), { type: "rule" }] : [];
 
@@ -440,7 +453,7 @@ const webAndDone = (continuation?: Continuation) => [
 export const problemNotice = (problem: Problem): View => {
   if (NEEDS_FRESH_CARD.has(problem.reason)) return notice(problemText(problem), freshButton);
   if (problem.reason === "DAILY_LIMIT") {
-    return notice(problemText(problem), ...webAndDone(problem.continuation));
+    return notice(problemText(problem), ...webAndDone(problem.continuation ?? WEBSITE));
   }
   return notice(problemText(problem));
 };
@@ -458,25 +471,35 @@ export const cardFailedNotice = (retry: "fresh" | "check" | "practice" = "fresh"
   notice(COPY.cardFailed, { id: makeId(retry), label: "Try again", primary: true });
 
 /** The same words on day 3 and on day 30. Nothing says how long they were away. */
-export const checkOffer = ({ topic, metAt }: DueCheck, { remaining }: Allowance): View =>
-  notice(
-    COPY.checkReady(topic, metAt),
-    checkButton(topic),
-    // With none left today, something new would lead straight to the limit.
-    remaining > 0 ? { id: makeId("practice"), label: "Something new" } : doneButton,
-  );
+export function checkOffer({ topic, metAt }: DueCheck, { remaining, resetsAt }: Allowance): View {
+  const ready = COPY.checkReady(topic, metAt);
+  if (remaining > 0) {
+    return notice(ready, checkButton(topic), { id: makeId("practice"), label: "Something new" });
+  }
+  // Something new would lead straight to the limit, so say so here. The check is still free.
+  return {
+    blocks: [
+      text(ready),
+      text(noneLeft(resetsAt)),
+      buttons(checkButton(topic), ...webAndDone(WEBSITE)),
+    ],
+  };
+}
 
 /* ----------------------------- /me and /forget ----------------------------- */
 
 /** What a student can see about themselves. Nobody else's numbers are here. */
 export function mePanel({ allowance, dueCheck, openCard, recent }: Me): View {
+  const { remaining, resetsAt } = allowance;
   const openable = recent.filter(({ withdrawn }) => !withdrawn);
   const history = recent.map(
     (result) => `${plain(historyEntry(result))} · ${timestamp(result.answeredAt, "R")}`,
   );
   return {
     blocks: [
-      text(`${COPY.me}\n${allowanceNow(allowance)}`),
+      ...(remaining > 0
+        ? [text(`${COPY.me}\n${allowanceLeft(allowance)}`)]
+        : [text(COPY.me), text(noneLeft(resetsAt))]),
       ...(dueCheck ? [text(COPY.checkReady(dueCheck.topic, dueCheck.metAt))] : []),
       text(history.join("\n") || COPY.noHistory),
       ...(openable.length
@@ -497,7 +520,7 @@ export function mePanel({ allowance, dueCheck, openCard, recent }: Me): View {
         ...(openCard
           ? [{ id: makeId("practice"), label: "Continue your question", primary: !dueCheck }]
           : []),
-        doneButton,
+        ...webAndDone(remaining > 0 ? undefined : WEBSITE),
       ),
       foot(COPY.meFoot),
     ],

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ComponentType } from "discord.js";
-import { optionsOn, wordsOn, type Message } from "./support/fake-discord";
+import { linksOn, optionsOn, wordsOn, type Message } from "./support/fake-discord";
 import { GRAPH, lesson, progress, RETRY, responses } from "./support/fake-service";
 import { createWorld } from "./support/world";
 
@@ -89,6 +89,28 @@ for (const messageFormat of ["layout", "embed"] as const) {
     assert.equal(optionsOn(panel).length, 2);
     assertVerdict(await maya.choose(panel, missed.cardRef), false);
     assertVerdict(await maya.choose(panel, RETRY.ref), true);
+  });
+
+  test(`a wrong last answer of the day shows its verdict and the way on (${messageFormat})`, async () => {
+    const { service, maya } = createWorld({ messageFormat });
+    const allowance = {
+      limit: 3,
+      remaining: 0,
+      resetsAt: "2030-01-08T00:00:00.000Z",
+      counted: true,
+    };
+    const last = { ...responses.wrongWithNote.data.result, allowance };
+    for (const over of [{}, { note: lines("note ", 14), summary: lines("step ", 25) }]) {
+      const card = await maya.command("physics");
+      service.faults.push({ status: 200, body: { data: { result: { ...last, ...over } } } });
+      await maya.press(card, "B");
+      const sent = maya.sees().slice(maya.sees().indexOf(card));
+      for (const message of sent) assert.equal(accentOf(message), RED);
+      const result = sent.find((message) => wordsOn(message).includes(NOT_QUITE))!;
+      assertVerdict(result, false);
+      assert.match(wordsOn(result), /It's C[\s\S]*Why not B[\s\S]*That was today's last question/);
+      assert.deepEqual(linksOn(result), ["https://brillprep.com"]);
+    }
   });
 
   test(`a result in several messages is one colour throughout (${messageFormat})`, async () => {
