@@ -55,7 +55,7 @@ export function commandDefinitions({ hostedOnly = false } = {}) {
   // The service asks for Manage Server too, whoever an admin shows this to.
   const dailyLimit = new SlashCommandBuilder()
     .setName(DAILY_LIMIT)
-    .setDescription("Set how many private questions each person can answer in a day here")
+    .setDescription("Set how many practice questions each person can answer in a day here")
     .addIntegerOption((option) =>
       option
         .setName(QUESTIONS)

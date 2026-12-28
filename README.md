@@ -28,13 +28,13 @@ The bot holds no questions, answers or records. It asks the BrillPrep API for a 
 
 ### The daily limit
 
-Someone with **Manage Server** can change how many private questions each person can answer in a day, from 1 to 50:
+Someone with **Manage Server** can change how many practice questions each person can answer in a day, from 1 to 50. Questions a host posts don't count.
 
 ```
 /daily-limit questions:5
 ```
 
-It applies to that server from the next click, with no restart, and the reply says what the limit is and what it was. It works in any channel of the server. Nobody else sees the command, and the API refuses anyone without Manage Server even if you show it to them in **Integrations**.
+Only the admin sees the reply. The change applies to that server from the next click, with no restart, and the reply gives the new limit and the old one. It works in any channel of the server. Nobody else sees the command, and the API refuses anyone without Manage Server even if you show it to them in **Integrations**.
 
 - A server that has never used it has the API's own setting, which is 3 unless `DISCORD_DAILY_LIMIT` there says otherwise.
 - Days start at 00:00 UTC. A person's answers count once across every server, against the limit of the server they are in.

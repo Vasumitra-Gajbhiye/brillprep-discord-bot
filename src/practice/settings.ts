@@ -1,9 +1,9 @@
-import { MessageFlags, type ChatInputCommandInteraction } from "discord.js";
+import type { ChatInputCommandInteraction } from "discord.js";
 import type { Problem } from "../api/contract";
 import { QUESTIONS } from "../commands";
 import { notice } from "./cards";
 import { COPY, problemText } from "./copy";
-import { deliver, hostOf, type Deps } from "./respond";
+import { begin, deliver, hostOf, type Deps } from "./respond";
 
 /** What went wrong for an admin, and whether anything changed. */
 function limitProblem(problem: Problem): string {
@@ -22,15 +22,18 @@ function limitProblem(problem: Problem): string {
   }
 }
 
-/** `/daily-limit`. The service keeps the number and checks who is asking. */
+/**
+ * `/daily-limit`. Only the admin sees the reply. The service keeps the number
+ * and checks who is asking.
+ */
 export async function setDailyLimit(
   deps: Deps,
   i: ChatInputCommandInteraction<"cached" | "raw">,
 ): Promise<void> {
-  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const reply = await begin(deps, i);
   const outcome = await deps.api.setDailyLimit(hostOf(i), i.options.getInteger(QUESTIONS, true));
   const words = outcome.ok
     ? COPY.limitSet(outcome.data.dailyLimit, outcome.data.previousDailyLimit)
     : limitProblem(outcome.problem);
-  await deliver(deps, i, { format: deps.config.messageFormat, before: null }, notice(words));
+  await deliver(deps, i, reply, notice(words));
 }

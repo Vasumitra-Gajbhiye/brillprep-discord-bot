@@ -19,7 +19,7 @@ test("an admin raises the limit, then lowers it, and reads both numbers", async 
   const raised = await setTo(sam, 5);
   assert.equal(
     wordsOn(raised),
-    "**The daily limit in this server is now 5.** It was 3. That's how many private questions each person can answer in a day, from their next click.",
+    "**The daily limit in this server is now 5.** It was 3. That's how many practice questions each person can answer in a day, from their next click. Questions a host posts don't count.",
   );
   assert.equal(raised.onlyFor, sam.id);
   assert.match(wordsOn(await setTo(sam, 2)), /is now 2\.\*\* It was 5\./);

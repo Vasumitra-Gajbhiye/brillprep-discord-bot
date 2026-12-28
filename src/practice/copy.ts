@@ -74,7 +74,7 @@ export const COPY = {
   limitSet: (limit: number, previous: number) =>
     `**The daily limit in this server is now ${limit}.** ${
       limit === previous ? "" : `It was ${previous}. `
-    }That's how many private questions each person can answer in a day, from their next click.`,
+    }That's how many practice questions each person can answer in a day, from their next click. Questions a host posts don't count.`,
   limitFailed:
     "**Couldn't confirm that just now.** The daily limit may or may not have changed. It's safe to run the command again.",
   limitNotSupported:
