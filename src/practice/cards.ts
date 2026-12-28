@@ -28,7 +28,11 @@ import {
 } from "./copy";
 
 const GREEN = 0x1f8b4c;
-const GREY = 0x80848e;
+const RED = 0xda373c;
+
+/** Beside words, so colour is never the only sign. An emoji brings its own colour. */
+const RIGHT = "✅";
+const WRONG = "❌";
 
 /** Between a letter and its option, and before a mark. */
 const GAP = "\u2003";
@@ -208,9 +212,9 @@ export const failedCard = (card: PrivateCard, ref: string, picked: Letter): View
 function markChoices(blocks: Block[], { selected, answer }: Result): Block[] {
   const mark = (letter: string) => {
     if (letter === answer) {
-      return selected === answer ? "✓ your answer, correct" : "✓ correct answer";
+      return `${RIGHT} ${selected === answer ? "your answer, correct" : "correct answer"}`;
     }
-    return letter === selected ? "← your answer" : "";
+    return letter === selected ? `${WRONG} your answer` : "";
   };
   const line = new RegExp(`^\\*\\*([A-D])\\*\\*${GAP}.*$`, "gm");
   return blocks.map((block) => {
@@ -227,6 +231,14 @@ function markChoices(blocks: Block[], { selected, answer }: Result): Block[] {
 }
 
 /* ------------------------------ the result ------------------------------ */
+
+/**
+ * Green or red words. Discord only colours text inside a code block, and not in
+ * every app. `diff` still reads as words there, where `ansi` can show its raw
+ * codes. The answer stays outside, so values and symbols keep their formatting.
+ */
+const verdictBlock = (correct: boolean) =>
+  `\`\`\`diff\n${correct ? `+ ${RIGHT} Correct` : `- ${WRONG} Not quite`}\n\`\`\``;
 
 /** Their own progress on this idea, never anyone else's. */
 function comparisonLine({ comparison, answeredAt }: Result): Block[] {
@@ -260,7 +272,7 @@ const allowanceLine = ({ allowance }: Result): Block[] =>
   allowance?.counted ? [text(small(allowanceAfter(allowance)))] : [];
 
 /** The working on its own, in as many messages as it needs. */
-function workingViews(blocks: Block[], format: MessageFormat): View[] {
+function workingViews(blocks: Block[], format: MessageFormat, accent: number): View[] {
   const pieces: Block[] = blocks.flatMap((block) =>
     block.type === "text" ? block.text.split("\n").map(text) : [block],
   );
@@ -273,11 +285,11 @@ function workingViews(blocks: Block[], format: MessageFormat): View[] {
         ? [...current.slice(0, -1), text(`${last.text}\n${piece.text}`)]
         : [...current, piece];
     if (current.length && !fits({ blocks: next }, format)) {
-      views.push({ blocks: current });
+      views.push({ accent, blocks: current });
       current = [piece];
     } else current = next;
   }
-  return [...views, { blocks: current }];
+  return [...views, { accent, blocks: current }];
 }
 
 /**
@@ -298,7 +310,7 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
             ),
           ),
         ]),
-    text(correct ? `**Correct. ${right}.**` : `**Not quite. It's ${right}.**`),
+    text(`${verdictBlock(correct)}\n**${correct ? "" : "It's "}${right}.**`),
     ...comparisonLine(result),
     ...(result.guessed ? [text(small(COPY.guessed))] : []),
     ...(correct
@@ -312,16 +324,16 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
     ...(result.examTip?.length ? section("Exam tip", result.examTip) : []),
   ];
   const end = [resultButtons(result), ...allowanceLine(result)];
-  const accent = correct ? GREEN : GREY;
+  const accent = correct ? GREEN : RED;
   const top: Block[] = card ? [...markChoices(card.question, result), { type: "rule" }] : [];
 
   const whole: View = { accent, blocks: [...top, ...verdict, ...working, ...end] };
   if (fits(whole, format)) return [whole];
   const short: View = { accent, blocks: [...top, ...verdict, ...end] };
-  if (fits(short, format)) return [short, ...workingViews(working, format)];
+  if (fits(short, format)) return [short, ...workingViews(working, format, accent)];
   if (!card) throw new Error("A result doesn't fit in a Discord message");
   return [
-    { blocks: [...markChoices(card.question, result), card.foot] },
+    { accent, blocks: [...markChoices(card.question, result), card.foot] },
     ...resultViews(result, format),
   ];
 }

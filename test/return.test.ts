@@ -88,7 +88,7 @@ for (const [when, today, resets] of [
       await maya.press(again, "D");
       assert.match(
         spaces(wordsOn(again)),
-        /\*\*Correct\. D, 42 m\.\*\*\n+Earlier this caught you out\. This time you got it, on a new question\./,
+        /\+ ✅ Correct\n```\n\*\*D, 42 m\.\*\*\n+Earlier this caught you out\. This time you got it, on a new question\./,
       );
       assert.deepEqual(buttonsOn(again), ["Report", "Finish"]);
       await maya.press(again, "Finish");
@@ -549,7 +549,7 @@ for (const messageFormat of ["layout", "embed"] as const) {
     const opened = await maya.choose(panel, LEAD_REF);
     assert.notEqual(opened.id, panel.id);
     assert.equal(opened.onlyFor, maya.id);
-    assert.match(wordsOn(opened), /Not quite\. It's C[\s\S]*Working/);
+    assert.match(wordsOn(opened), /Not quite\n```\n\*\*It's C[\s\S]*Working/);
     assert.equal(service.callsTo("/results").at(-1)!.cardRef, LEAD_REF);
     assert.equal(wordsOn(panel), words);
     assert.equal(optionsOn(panel).length, 3);
