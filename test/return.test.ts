@@ -308,7 +308,7 @@ test("a pause stops the next question and leaves the result", async () => {
   const missed = await maya.press(await post(), "B");
   service.outage = "paused";
   const why = await maya.press(missed, AGAIN);
-  assert.match(wordsOn(why), /Practice is paused here for now\.\*\* Results you already have/);
+  assert.match(wordsOn(why), /Practice is paused here for now\.\*\* Your past results are saved\./);
   assert.match(wordsOn(missed), /Why not B[\s\S]*Working/);
 });
 
