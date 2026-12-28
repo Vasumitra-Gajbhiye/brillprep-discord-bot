@@ -76,7 +76,7 @@ export const COPY = {
       limit === previous ? "" : `It was ${previous}. `
     }That's how many practice questions each person can answer in a day, from their next click. Questions a host posts don't count.`,
   limitFailed:
-    "**Couldn't confirm that just now.** The daily limit may or may not have changed. It's safe to run the command again.",
+    "**Couldn't confirm that just now.** The daily limit may or may not have changed. It's safe to run the command again. If this keeps happening, the BrillPrep website may need its update.",
   limitNotSupported:
     "**The daily limit can't be changed from Discord yet.** The BrillPrep website may need its update first. Nothing was changed.",
   limitPaused:
