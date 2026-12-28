@@ -1,0 +1,37 @@
+{
+  "_about": "Real responses from /api/discord/v1/settings, for the bot repository. discord-settings.route.test.ts compares them with the service. Every id is synthetic.",
+  "requests": {
+    "raiseTheLimit": {
+      "path": "/api/discord/v1/settings",
+      "body": {
+        "interactionId": "900000000000000040",
+        "actor": {
+          "discordUserId": "100000000000000003",
+          "roleIds": ["400000000000000001"],
+          "canManageGuild": true
+        },
+        "scope": {
+          "guildId": "200000000000000001",
+          "channelId": "300000000000000001"
+        },
+        "dailyLimit": 5
+      }
+    }
+  },
+  "responses": {
+    "limitRaised": { "data": { "dailyLimit": 5, "previousDailyLimit": 3 } }
+  },
+  "errors": {
+    "managerOnly": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Only someone with Manage Server can do this",
+          "details": { "reason": "MANAGER_ONLY" },
+          "requestId": "synthetic-request-id"
+        }
+      }
+    }
+  }
+}

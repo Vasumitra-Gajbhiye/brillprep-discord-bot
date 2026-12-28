@@ -12,6 +12,10 @@ export const ME = "me";
 export const FORGET = "forget";
 export const CHALLENGE = "challenge";
 export const CLOSE_CARD = "Close card";
+export const DAILY_LIMIT = "daily-limit";
+/** The option of `/daily-limit`, and the numbers the service takes. */
+export const QUESTIONS = "questions";
+const MOST_QUESTIONS = 50;
 
 const inServers = [InteractionContextType.Guild] as const;
 const installed = [ApplicationIntegrationType.GuildInstall] as const;
@@ -48,7 +52,22 @@ export function commandDefinitions({ hostedOnly = false } = {}) {
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .setContexts(...inServers)
     .setIntegrationTypes(...installed);
-  return [...(hostedOnly ? [] : [physics]), me, forget, challenge, closeCard].map((command) =>
-    command.toJSON(),
+  // The service asks for Manage Server too, whoever an admin shows this to.
+  const dailyLimit = new SlashCommandBuilder()
+    .setName(DAILY_LIMIT)
+    .setDescription("Set how many practice questions each person can answer in a day here")
+    .addIntegerOption((option) =>
+      option
+        .setName(QUESTIONS)
+        .setDescription(`Questions a day, from 1 to ${MOST_QUESTIONS}`)
+        .setMinValue(1)
+        .setMaxValue(MOST_QUESTIONS)
+        .setRequired(true),
+    )
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setContexts(...inServers)
+    .setIntegrationTypes(...installed);
+  return [...(hostedOnly ? [] : [physics]), me, forget, challenge, closeCard, dailyLimit].map(
+    (command) => command.toJSON(),
   );
 }

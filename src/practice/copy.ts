@@ -71,6 +71,18 @@ export const COPY = {
   missingPermissions: (channel: string, names: string[]) =>
     `**BrillPrep can't post in ${channel} yet.** It needs: ${names.join(", ")}.`,
   onlyQuestion: "This is the only question ready to post.",
+  limitSet: (limit: number, previous: number) =>
+    `**The daily limit in this server is now ${limit}.** ${
+      limit === previous ? "" : `It was ${previous}. `
+    }That's how many practice questions each person can answer in a day, from their next click. Questions a host posts don't count.`,
+  limitFailed:
+    "**Couldn't confirm that just now.** The daily limit may or may not have changed. It's safe to run the command again. If this keeps happening, the BrillPrep website may need its update.",
+  limitNotSupported:
+    "**The daily limit can't be changed from Discord yet.** The BrillPrep website may need its update first. Nothing was changed.",
+  limitPaused:
+    "**Practice is switched off everywhere for now.** The daily limit can't be changed until it's back on.",
+  limitNotSetUp: "**Practice isn't set up in this server.** Nothing was changed.",
+  limitUnavailable: "**The daily limit can't be changed right now.** Nothing was changed.",
   notACard: "**That isn't a BrillPrep question you can close.**",
 } as const;
 
@@ -129,6 +141,8 @@ export function problemText(problem: Problem): string {
       return "**Practice isn't set up in this channel.**";
     case "HOST_ONLY":
       return "**Only a host can do this.**";
+    case "MANAGER_ONLY":
+      return "**Only someone with Manage Server can do this.**";
     case "TOO_FAST":
       return "**One moment.** Try that again in a few seconds.";
     case "DAILY_LIMIT":

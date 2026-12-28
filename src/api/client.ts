@@ -12,6 +12,7 @@ import {
   nextData,
   reportData,
   resultData,
+  settingsData,
   totalsData,
   type Letter,
   type Problem,
@@ -58,6 +59,9 @@ export function createPracticeApi(options: Options) {
     body: object,
   ): Promise<{ outcome: Outcome<T>; retryAfter?: number }> {
     const failed = { outcome: { ok: false, problem: { reason: "FAILED" } } } as const;
+    const missing = {
+      outcome: { ok: false, problem: { reason: "FAILED", missing: true } },
+    } as const;
     let response: Response;
     let json: unknown;
     try {
@@ -71,7 +75,11 @@ export function createPracticeApi(options: Options) {
         redirect: "error",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      json = await response.json();
+      // Without this operation the website sends a page, not JSON.
+      json = await response.json().catch((error: unknown) => {
+        if (response.status === 404) return null;
+        throw error;
+      });
     } catch (error) {
       log.warn("api_no_reply", { path, ...describeError(error) });
       return failed;
@@ -87,7 +95,7 @@ export function createPracticeApi(options: Options) {
     const parsed = errorBody.safeParse(json);
     if (!parsed.success || response.status >= 500) {
       log.warn("api_failed", { path, status: response.status });
-      return failed;
+      return response.status === 404 ? missing : failed;
     }
     const { code, details, requestId } = parsed.data.error;
     const reason = KNOWN_REASONS.find((known) => known === details?.reason);
@@ -147,6 +155,8 @@ export function createPracticeApi(options: Options) {
     /** One try, for when the student is waiting for something else. */
     glance: async (who: Student) => (await attempt("/me", meData, who)).outcome,
     forget: (who: Student) => call("/forget", forgetData, who),
+    setDailyLimit: (who: Host, dailyLimit: number) =>
+      call("/settings", settingsData, { ...who, dailyLimit }),
     /** One try. The next minute's totals include these. */
     totals: async (run: string, days: DayTotals[]) =>
       (await attempt("/totals", totalsData, { run, days })).outcome,
