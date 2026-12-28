@@ -44,6 +44,10 @@ export type Message = {
   /** The message whose button this private message answers. */
   replyTo: string | null;
   command: string | null;
+  /** Who used the command or button this answers. Null for a message just posted. */
+  startedBy: string | null;
+  /** The first reply this one follows, if it isn't the first itself. */
+  followsUp: string | null;
   nonce?: string;
   author: string;
 };
@@ -155,6 +159,21 @@ function check(message: Message): void {
   }
 }
 
+const person = (id: string) => ({ id, username: "student", discriminator: "0", avatar: null });
+
+/** Discord's `interaction_metadata`, which a message that was just posted doesn't have. */
+const metadata = ({ startedBy, followsUp, replyTo }: Message) =>
+  startedBy && {
+    interaction_metadata: {
+      id: "900000000000000000",
+      type: replyTo ? InteractionType.MessageComponent : InteractionType.ApplicationCommand,
+      user: person(startedBy),
+      authorizing_integration_owners: {},
+      ...(followsUp ? { original_response_message_id: followsUp } : {}),
+      ...(replyTo ? { interacted_message_id: replyTo } : {}),
+    },
+  };
+
 /** What Discord sends back: every component has an ID and every picture a proxy. */
 function asSentBack(message: Message): object {
   let id = 0;
@@ -189,6 +208,7 @@ function asSentBack(message: Message): object {
     content: message.content,
     embeds: message.embeds.map((embed) => ({ type: "rich", ...embed })),
     components: message.components.map(fill),
+    ...metadata(message),
   };
 }
 
@@ -287,7 +307,15 @@ export class FakeDiscord {
     if (webhook) {
       const interaction = this.interaction(webhook[1]!);
       if (!interaction.acknowledged) throw new Rejected(404, 10015, "Unknown Webhook");
-      if (!webhook[2]) return asSentBack(this.create(interaction, body));
+      if (!webhook[2]) {
+        const first = this.messages.find(({ id }) => id === interaction.original);
+        // Discord puts a follow-up into a reply that is still "thinking", and
+        // ignores the private flag. Whoever could see that reply sees this.
+        if (first?.thinking) return asSentBack(this.edit(first, body));
+        const next = this.create(interaction, body);
+        next.followsUp = interaction.original;
+        return asSentBack(next);
+      }
       const original = this.find(interaction.original!);
       if (method === "DELETE") {
         this.messages.splice(this.messages.indexOf(original), 1);
@@ -333,6 +361,8 @@ export class FakeDiscord {
       thinking: false,
       replyTo: interaction?.source ?? null,
       command: interaction?.command ?? null,
+      startedBy: interaction?.user ?? null,
+      followsUp: null,
       author: APP,
     };
   }
@@ -397,7 +427,6 @@ export class FakeDiscord {
         deadline: Date.now() + this.patience,
       });
     }
-    const person = { id: user.id, username: "student", discriminator: "0", avatar: null };
     const inGuild = about.guild ?? true;
     const raw = {
       id,
@@ -416,14 +445,14 @@ export class FakeDiscord {
         ? {
             guild_id: guild,
             member: {
-              user: person,
+              user: person(user.id),
               roles: user.roles,
               permissions: String(user.permissions),
               joined_at: "2029-01-01T00:00:00.000Z",
               flags: 0,
             },
           }
-        : { user: person, channel: { id: channel, type: 1 } }),
+        : { user: person(user.id), channel: { id: channel, type: 1 } }),
       ...(about.source ? { message: asSentBack(about.source) } : {}),
       data,
     };
