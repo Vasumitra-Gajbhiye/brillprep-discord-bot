@@ -26,7 +26,7 @@ export const COPY = {
   publicFoot: "Run /physics for your own question",
   privateFoot: "Only you can see this card",
   someoneElses:
-    "**This is someone else's question.** Want one of your own? Run `/physics` to get started.",
+    "**This is someone else's question.** Want one of your own? Run /physics to get started.",
   resumed: "You still have this one open.",
   noStock:
     "**That's every question we have ready right now.** New ones are being reviewed. This isn't a limit, and nothing was used up.",

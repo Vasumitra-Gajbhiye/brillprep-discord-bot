@@ -16,7 +16,7 @@ import { createWorld, type World } from "./support/world";
 
 const LETTERS = ["A", "B", "C", "D"];
 const NOTE =
-  "**This is someone else's question.** Want one of your own? Run `/physics` to get started.";
+  "**This is someone else's question.** Want one of your own? Run /physics to get started.";
 const PRIVATE_WORDS = /only you|private/i;
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 20));
