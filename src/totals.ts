@@ -28,6 +28,10 @@ export type Total =
   | "withdrawn"
   | "expired_card"
   | "link_after_retry"
+  /**
+   * The service's own link, sent with a refusal. The bot's brillprep.com button
+   * isn't counted: every other `daily_limit` shows it.
+   */
   | "link_at_limit"
   | "link_no_stock";
 

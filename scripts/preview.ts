@@ -15,7 +15,7 @@ import {
   type APIMessageTopLevelComponent,
 } from "discord.js";
 import { wordsOn, type Message } from "../test/support/fake-discord";
-import { CABLE_CAR, lesson, progress, RETRY } from "../test/support/fake-service";
+import { CABLE_CAR, GRAPH_RESULT, lesson, progress, RETRY } from "../test/support/fake-service";
 import { createWorld } from "../test/support/world";
 
 const NOW = Date.parse("2030-01-16T16:00:00Z");
@@ -69,6 +69,8 @@ async function play(): Promise<void> {
   );
 
   await playLesson();
+  await playLimit("layout");
+  await playLimit("embed");
 
   const embeds = createWorld({ messageFormat: "embed" });
   const plain = await embeds.maya.command("physics");
@@ -134,6 +136,37 @@ async function playLesson(): Promise<void> {
   scene("forget", "Maya: /forget", ask);
   await maya.press(ask, "Delete my records");
   scene("forgotten", "Maya: deleted", ask);
+}
+
+/** The day's last question, and every way of asking for one more. */
+async function playLimit(messageFormat: "layout" | "embed"): Promise<void> {
+  const { service, maya } = createWorld({ messageFormat });
+  const add = (id: string, title: string, ...messages: Message[]) =>
+    scene(`limit-${id}-${messageFormat}`, `At the limit (${messageFormat}): ${title}`, ...messages);
+  const { data } = progress.meWithHistory;
+  const allowance = progress.allowanceAfterTheLastOne;
+  const { allowance: before, actions } = progress.answerThatUsedOne.data.result;
+  const answer = (over: object) => {
+    const result = { ...GRAPH_RESULT, allowance: before, actions, ...over };
+    service.faults.push({ status: 200, body: { data: { result } } });
+  };
+
+  const last = await maya.command("physics");
+  answer({ allowance, actions: ["working", "report", "finish"] });
+  add("last", "the last answer", await maya.press(last, "C"));
+
+  const card = await maya.command("physics");
+  answer({});
+  await maya.press(card, "C");
+  service.faults.push("dailyLimit");
+  add("next", "Next question", card, await maya.press(card, "Next question"));
+
+  service.faultFor = (path) => (path === "/cards" ? "dailyLimit" : undefined);
+  add("physics", "/physics", await maya.command("physics"));
+  service.me = { ...data, openCard: null, allowance };
+  add("me", "/me", await maya.command("me"));
+  service.me = { ...lesson.meWithDueCheck.data, allowance };
+  add("check", "/physics with a check ready", await maya.command("physics"));
 }
 
 /* -------------------------------- drawing -------------------------------- */
