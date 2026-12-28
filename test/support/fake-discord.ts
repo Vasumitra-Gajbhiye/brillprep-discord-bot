@@ -4,6 +4,7 @@
  * limits in Discord's documentation and keeps what each person would see.
  */
 import {
+  ApplicationCommandOptionType,
   ApplicationCommandType,
   ButtonStyle,
   ComponentType,
@@ -497,6 +498,13 @@ export const buttonsOn = (message: Message): string[] =>
     .filter(({ type }) => type === ComponentType.Button)
     .map(({ label = "", disabled }) => (disabled ? `(${label})` : label));
 
+type CommandOptions = {
+  guild?: boolean;
+  expired?: boolean;
+  /** What they typed, by option name. */
+  values?: Record<string, number>;
+};
+
 export class Person {
   constructor(
     private readonly discord: FakeDiscord,
@@ -516,18 +524,24 @@ export class Person {
     return this.sees().at(-1)!;
   }
 
-  startCommand(name: string, options: { guild?: boolean; expired?: boolean } = {}): void {
-    const data = { id: "1", name, type: ApplicationCommandType.ChatInput };
+  startCommand(name: string, { values = {}, ...options }: CommandOptions = {}): void {
+    const data = {
+      id: "1",
+      name,
+      type: ApplicationCommandType.ChatInput,
+      options: Object.entries(values).map(([option, value]) => ({
+        name: option,
+        type: ApplicationCommandOptionType.Integer,
+        value,
+      })),
+    };
     this.discord.emit(this.user, InteractionType.ApplicationCommand, data, {
       command: `/${name}`,
       ...options,
     });
   }
 
-  async command(
-    name: string,
-    options: { guild?: boolean; expired?: boolean } = {},
-  ): Promise<Message> {
+  async command(name: string, options: CommandOptions = {}): Promise<Message> {
     this.startCommand(name, options);
     await this.discord.idle();
     return this.latest();

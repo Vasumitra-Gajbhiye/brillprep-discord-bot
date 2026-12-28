@@ -279,7 +279,7 @@ test("commands stay in servers, and host ones start hidden from students", () =>
   const all = commandDefinitions();
   assert.deepEqual(
     all.map(({ name }) => name),
-    ["physics", "me", "forget", "challenge", "Close card"],
+    ["physics", "me", "forget", "challenge", "Close card", "daily-limit"],
   );
   for (const command of all) {
     assert.deepEqual(command.contexts, [0]);
@@ -288,10 +288,10 @@ test("commands stay in servers, and host ones start hidden from students", () =>
   const manage = String(PermissionFlagsBits.ManageGuild);
   assert.deepEqual(
     all.map((command) => command.default_member_permissions),
-    [undefined, undefined, undefined, manage, manage],
+    [undefined, undefined, undefined, manage, manage, manage],
   );
   assert.deepEqual(
     commandDefinitions({ hostedOnly: true }).map(({ name }) => name),
-    ["me", "forget", "challenge", "Close card"],
+    ["me", "forget", "challenge", "Close card", "daily-limit"],
   );
 });

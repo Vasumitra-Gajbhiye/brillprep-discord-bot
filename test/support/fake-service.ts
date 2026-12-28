@@ -2,6 +2,7 @@
 import fixture from "../fixtures/contract-v1.json";
 import phase4 from "../fixtures/phase-4-examples.json";
 import phase5 from "../fixtures/phase-5-examples.json";
+import settings from "../fixtures/settings-examples.json";
 
 type Json = Record<string, unknown>;
 type Request = {
@@ -16,11 +17,14 @@ type Request = {
   type?: string;
   intent?: "retry" | "check" | "practice";
   guessed?: true;
+  dailyLimit?: number;
 };
 export type ServiceCall = { path: string; body: Request; headers: Headers };
 type Reply = { status: number; body: unknown };
 
-export const { responses, errors, requests } = fixture;
+export const { responses, requests } = fixture;
+export const errors = { ...fixture.errors, ...settings.errors };
+export const limitChange = { ...settings.requests, ...settings.responses };
 export const LEAD = responses.sharedPreview.data.card;
 export const GRAPH = responses.retryCard.data.card;
 export const CABLE_CAR = responses.checkCard.data.card;
@@ -87,6 +91,8 @@ export class FakeService {
   me: Json = progress.meNewStudent.data;
   /** What `/next` gives for a retry or a check. */
   matched: { retry: Json; check: Json } = { retry: lesson.retryCard.data, check: NO_MATCH };
+  /** The servers that have set their own daily limit. The rest have 3. */
+  readonly limits = new Map<string, number>();
   /** Results for a card, in place of the ones below. */
   readonly results = new Map<string, Json>();
   private readonly answers = new Map<string, string>();
@@ -163,6 +169,15 @@ export class FakeService {
     const ok = (data: unknown): Reply => ({ status: 200, body: { data } });
     const ref = body.cardRef ?? "";
 
+    if (path === "/settings") {
+      const { dailyLimit = 0 } = body;
+      if (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 50)
+        return { status: 422, body: { error: { code: "VALIDATION_ERROR" } } };
+      if (!body.actor.canManageGuild) return errors.managerOnly;
+      const previousDailyLimit = this.limits.get(body.scope.guildId) ?? 3;
+      this.limits.set(body.scope.guildId, dailyLimit);
+      return ok({ dailyLimit, previousDailyLimit });
+    }
     if (path === "/me") return ok(this.me);
     if (path === "/forget") return ok(progress.forgotten.data);
     if (path === "/next" && body.intent !== "practice") {

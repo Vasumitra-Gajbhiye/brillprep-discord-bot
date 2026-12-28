@@ -41,6 +41,7 @@ const REFUSALS: Record<Problem["reason"], Total> = {
   PAUSED: "paused",
   SCOPE_NOT_ALLOWED: "not_set_up",
   HOST_ONLY: "host_only",
+  MANAGER_ONLY: "host_only",
   TOO_FAST: "too_fast",
   ITEM_WITHDRAWN: "withdrawn",
   CARD_CLOSED: "expired_card",
@@ -144,6 +145,7 @@ export function watched(api: PracticeApi, note: (total: Total) => void): Practic
     next: watch(api.next, (_who, { intent }) => (intent === "practice" ? "no_stock" : "no_match")),
     me: watch(api.me),
     forget: watch(api.forget),
+    setDailyLimit: watch(api.setDailyLimit),
     // Practice goes on without a glance, so one that fails isn't a failure.
     glance: (who) => {
       note("replies");

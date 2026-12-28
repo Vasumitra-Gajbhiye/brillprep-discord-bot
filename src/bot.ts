@@ -9,7 +9,7 @@ import {
   type RateLimitData,
 } from "discord.js";
 import { LETTERS } from "./api/contract";
-import { CHALLENGE, CLOSE_CARD, FORGET, ME, PHYSICS } from "./commands";
+import { CHALLENGE, CLOSE_CARD, DAILY_LIMIT, FORGET, ME, PHYSICS } from "./commands";
 import { parseId } from "./discord/ids";
 import { render } from "./discord/view";
 import { describeError } from "./log";
@@ -21,6 +21,7 @@ import {
   postChallenge,
   previewChallenge,
 } from "./practice/host";
+import { setDailyLimit } from "./practice/settings";
 import {
   begin,
   deliver,
@@ -151,6 +152,7 @@ async function handle(deps: Deps, busy: Set<string>, i: Interaction): Promise<vo
       else if (i.commandName === ME) await showMe(deps, i);
       else if (i.commandName === FORGET) await askToForget(deps, i);
       else if (i.commandName === CHALLENGE) await previewChallenge(deps, i);
+      else if (i.commandName === DAILY_LIMIT) await setDailyLimit(deps, i);
     } else if (i.isMessageContextMenuCommand()) {
       if (i.commandName === CLOSE_CARD) await closeFromMessage(deps, i);
     } else if (i.isButton() || i.isStringSelectMenu()) {

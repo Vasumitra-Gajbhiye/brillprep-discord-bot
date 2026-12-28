@@ -124,12 +124,16 @@ export const meData = z.object({
 });
 export type Me = z.infer<typeof meData>;
 
+/** What this server's daily limit is now, and what it was before. */
+export const settingsData = z.object({ dailyLimit: z.number(), previousDailyLimit: z.number() });
+
 export const forgetData = z.object({ forgotten: z.literal(true) });
 export const totalsData = z.object({ received: z.literal(true) });
 
 export const KNOWN_REASONS = [
   "SCOPE_NOT_ALLOWED",
   "HOST_ONLY",
+  "MANAGER_ONLY",
   "NOT_YOUR_CARD",
   "DAILY_LIMIT",
   "CARD_NOT_FOUND",
@@ -167,4 +171,6 @@ export type Problem = {
   limit?: number;
   resetsAt?: string;
   continuation?: Continuation;
+  /** With `FAILED`: nothing answers at that address, as in an older service. */
+  missing?: true;
 };
