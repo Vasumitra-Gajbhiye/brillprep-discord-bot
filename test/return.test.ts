@@ -604,7 +604,7 @@ test("/forget deletes nothing until it is confirmed", async () => {
   const ask = await maya.command("forget");
   assert.equal(
     wordsOn(ask),
-    "**Delete your practice records?** This deletes your answers, results and today's count, for every server. Reports you sent stay, without anything that links them to you. This can't be undone.",
+    "**Delete your practice records?** This deletes your answers, results and today's count, for every server. Reports you sent stay, without anything that links them to you. Messages already in a channel stay there. This can't be undone.",
   );
   assert.deepEqual(buttonsOn(ask), ["Delete my records", "Keep them"]);
   assert.equal(ask.onlyFor, maya.id);

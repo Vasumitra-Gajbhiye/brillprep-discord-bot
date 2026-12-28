@@ -20,6 +20,7 @@ import { fits, type Block, type Button, type View } from "../discord/view";
 import {
   allowanceLeft,
   COPY,
+  guessedLine,
   historyEntry,
   lastOne,
   NEEDS_FRESH_CARD,
@@ -157,8 +158,12 @@ export const closedCard = (card: Card): View => ({
   ],
 });
 
-/** `above` says why this card came, unless it was open already. */
-export function privateCard(card: Card, above?: string): View {
+/**
+ * A student's own question. The service calls it private because nobody else
+ * can answer it, but everyone sees it when `isPublic`. `above` says why this
+ * card came, unless it was open already.
+ */
+export function privateCard(card: Card, isPublic: boolean, above?: string): View {
   const line = card.resumed ? COPY.resumed : above;
   return {
     ...(line ? { above: small(line) } : {}),
@@ -166,12 +171,12 @@ export function privateCard(card: Card, above?: string): View {
       ...question(card),
       letterRow(card.ref),
       buttons(reportButton(card.ref)),
-      foot(`${plain(card.source)} · Only you can see this card`),
+      foot(`${plain(card.source)} · ${isPublic ? COPY.publicFoot : COPY.privateFoot}`),
     ],
   };
 }
 
-/* ------------- a private card, redrawn from its own message ------------- */
+/* ---------- a student's own card, redrawn from its own message ---------- */
 
 export type PrivateCard = { question: Block[]; foot: Block };
 
@@ -309,7 +314,11 @@ function workingViews(blocks: Block[], format: MessageFormat, accent: number): V
  * The marked result, usually one message. With `card`, the question stays on
  * top. When it won't all fit, the working moves to a message of its own.
  */
-export function resultViews(result: Result, format: MessageFormat, card?: PrivateCard): View[] {
+export function resultViews(
+  result: Result,
+  format: MessageFormat,
+  { card, isPublic = false }: { card?: PrivateCard; isPublic?: boolean } = {},
+): View[] {
   const { correct, selected, answer, note } = result;
   // An option that is a sentence brings its own full stop.
   const right = `${answer}, ${plain(result.answerText).replace(/\.$/, "")}`;
@@ -325,7 +334,7 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
         ]),
     text(`${verdictBlock(correct)}\n**${correct ? "" : "It's "}${right}.**`),
     ...comparisonLine(result),
-    ...(result.guessed ? [text(small(COPY.guessed))] : []),
+    ...(result.guessed ? [text(small(guessedLine(isPublic)))] : []),
     ...(correct
       ? []
       : note?.length
@@ -347,7 +356,7 @@ export function resultViews(result: Result, format: MessageFormat, card?: Privat
   if (!card) throw new Error("A result doesn't fit in a Discord message");
   return [
     { accent, blocks: [...markChoices(card.question, result), card.foot] },
-    ...resultViews(result, format),
+    ...resultViews(result, format, { isPublic }),
   ];
 }
 
@@ -455,9 +464,11 @@ export const problemNotice = (problem: Problem): View => {
   if (problem.reason === "DAILY_LIMIT") {
     return notice(problemText(problem), ...webAndDone(problem.continuation ?? WEBSITE));
   }
-  return notice(problemText(problem));
+  const isSetup = problem.reason === "SCOPE_NOT_ALLOWED" || problem.reason === "UNAVAILABLE";
+  return { ...notice(problemText(problem)), onlyForThem: isSetup };
 };
 
+export const someoneElsesNotice = () => notice(COPY.someoneElses);
 export const expiredNotice = () => problemNotice({ reason: "CARD_NOT_FOUND" });
 export const noStockNotice = (continuation?: Continuation) =>
   notice(COPY.noStock, ...webAndDone(continuation));

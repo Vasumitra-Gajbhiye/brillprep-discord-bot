@@ -46,14 +46,15 @@ async function play(): Promise<void> {
   );
 
   const card = await first.maya.command("physics");
-  scene("physics", "Maya: /physics", card);
+  scene("physics", "Everyone: Maya's /physics", card);
+  scene("not-yours", "Leo: pressing Maya's question", card, await first.leo.press(card, "A"));
   first.service.hold();
   first.maya.tap(card, "C");
   await new Promise((done) => setTimeout(done, 20));
-  scene("checking", "Maya: being checked", card);
+  scene("checking", "Everyone: being checked", card);
   first.service.release();
   await first.discord.idle();
-  scene("physics-result", "Maya: the card becomes its result", card);
+  scene("physics-result", "Everyone: the card becomes its result", card);
 
   const second = createWorld();
   const retry = await second.maya.command("physics");

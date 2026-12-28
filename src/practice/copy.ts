@@ -23,12 +23,16 @@ export const COPY = {
     `Done for now. A fresh ${plain(topic)} check will be ready from ${timestamp(from, "D")}. No reminders. It will be here when you open practice.`,
   doneCheckReady: (topic: string) =>
     `Done for now. Your ${plain(topic)} check is ready whenever you want it.`,
+  publicFoot: "Run /physics for your own question",
+  privateFoot: "Only you can see this card",
+  someoneElses:
+    "**This is someone else's question.** Want one of your own? Run /physics to get started.",
   resumed: "You still have this one open.",
   noStock:
     "**That's every question we have ready right now.** New ones are being reviewed. This isn't a limit, and nothing was used up.",
   noMatch:
     "**No more questions on this idea right now.** This isn't a limit, and nothing was used up.",
-  guessed: "Marked as a guess. Only you can see that.",
+  guessed: "Marked as a guess.",
   afterGuess: "Thanks for saying. Here's one more on the same idea.",
   overcameToday: "Earlier this caught you out. This time you got it, on a new question.",
   overcame: (missedAt: string) =>
@@ -47,7 +51,7 @@ export const COPY = {
   meFoot: "Only you can see this · /forget deletes your practice records",
   meFailed: "**Couldn't open your practice just now.** Nothing was lost.",
   forgetAsk:
-    "**Delete your practice records?** This deletes your answers, results and today's count, for every server. Reports you sent stay, without anything that links them to you. This can't be undone.",
+    "**Delete your practice records?** This deletes your answers, results and today's count, for every server. Reports you sent stay, without anything that links them to you. Messages already in a channel stay there. This can't be undone.",
   forgotten: "**Your practice records are deleted.** If you practise again, you'll start fresh.",
   kept: "Nothing was deleted.",
   forgetFailed:
@@ -69,6 +73,10 @@ export const COPY = {
   onlyQuestion: "This is the only question ready to post.",
   notACard: "**That isn't a BrillPrep question you can close.**",
 } as const;
+
+/** Nobody else sees a guess marked on a private message. */
+export const guessedLine = (isPublic: boolean) =>
+  isPublic ? COPY.guessed : `${COPY.guessed} Only you can see that.`;
 
 /** Where to go at the daily limit, unless the service sends somewhere better. */
 export const WEBSITE: Continuation = {
@@ -106,7 +114,7 @@ export function problemText(problem: Problem): string {
     case "ITEM_WITHDRAWN":
       return "**We've withdrawn this question to check it.** Nothing is counted against you.";
     case "CARD_CLOSED":
-      return "**This card has closed.** You can still practise privately.";
+      return "**This card has closed.** You can still practise.";
     case "CARD_NOT_FOUND":
       return "**This card has expired.**";
     case "NOT_ANSWERED":

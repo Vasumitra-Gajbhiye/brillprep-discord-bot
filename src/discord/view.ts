@@ -1,7 +1,7 @@
 /**
  * One description of a message, drawn as a layout message (Components V2) or as
  * an embed, and read back from a message Discord sends us. The bot keeps no
- * state of its own: a private card carries everything needed to redraw it.
+ * state of its own: a student's card carries everything needed to redraw it.
  */
 import {
   ButtonStyle,
@@ -46,6 +46,8 @@ export type View = {
   accent?: number;
   /** A row under the card, outside its box. */
   below?: Button[];
+  /** Kept to the person who pressed, even when the rest of the reply is public. */
+  onlyForThem?: boolean;
 };
 
 export type Payload = {

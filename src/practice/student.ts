@@ -28,7 +28,7 @@ import {
   resultFailedNotice,
   resultViews,
 } from "./cards";
-import { COPY, NEEDS_FRESH_CARD } from "./copy";
+import { COPY, guessedLine, NEEDS_FRESH_CARD } from "./copy";
 import {
   begin,
   change,
@@ -41,10 +41,11 @@ import {
 
 /**
  * `/physics`, and "Start a fresh question" on a notice. A check that is ready
- * is offered first, once, and never while another question is open.
+ * is offered first, once, and never while another question is open. The command
+ * replies in public. The button keeps to the message it is on.
  */
 export async function startPractice(deps: Deps, i: AnyInteraction): Promise<void> {
-  const reply = await begin(deps, i);
+  const reply = await begin(deps, i, { isPublic: !i.isMessageComponent() });
   // Practice goes ahead without this if it can't be read.
   const me = await deps.api.glance(studentOf(i));
   if (me.ok && me.data.dueCheck && !me.data.openCard) {
@@ -54,7 +55,8 @@ export async function startPractice(deps: Deps, i: AnyInteraction): Promise<void
   const outcome = await deps.api.privateCard(studentOf(i));
   if (outcome.ok) {
     const { card, continuation } = outcome.data;
-    await deliver(deps, i, reply, card ? privateCard(card) : noStockNotice(continuation));
+    const view = card ? privateCard(card, reply.isPublic) : noStockNotice(continuation);
+    await deliver(deps, i, reply, view);
   } else if (outcome.problem.reason === "FAILED") {
     await deliver(deps, i, reply, cardFailedNotice());
   } else {
@@ -64,21 +66,25 @@ export async function startPractice(deps: Deps, i: AnyInteraction): Promise<void
 
 /** A letter on any card, and "Try again", which sends the same letter. */
 export async function answer(deps: Deps, i: Component, ref: string, letter: Letter): Promise<void> {
-  const reply = await begin(deps, i, (before) => {
-    const card = readCard(before);
-    return card ? checkingCard(card, ref, letter) : checkingNotice();
+  const reply = await begin(deps, i, {
+    waiting: (before) => {
+      const card = readCard(before);
+      return card ? checkingCard(card, ref, letter) : checkingNotice();
+    },
   });
+  const { isPublic } = reply;
   const card = reply.before && readCard(reply.before);
   const outcome = await deps.api.answer(studentOf(i), ref, letter);
 
   if (outcome.ok) {
     const { result } = outcome.data;
     if (card && deps.config.privateResult === "below") {
-      const [first, ...rest] = resultViews(result, reply.format);
+      const [first, ...rest] = resultViews(result, reply.format, { isPublic });
       await deliver(deps, i, reply, answeredCard(card, ref, result.selected), first!, ...rest);
       return;
     }
-    const [first, ...rest] = resultViews(result, reply.format, card ?? undefined);
+    const kept = card ?? undefined;
+    const [first, ...rest] = resultViews(result, reply.format, { card: kept, isPublic });
     await deliver(deps, i, reply, first!, ...rest);
     return;
   }
@@ -120,7 +126,7 @@ export async function moveOn(
   if (outcome.ok) {
     const { card, bookedCheck, continuation } = outcome.data;
     const next = card
-      ? privateCard(card, guessed ? COPY.afterGuess : undefined)
+      ? privateCard(card, reply.isPublic, guessed ? COPY.afterGuess : undefined)
       : intent === "practice"
         ? noStockNotice(continuation)
         : null;
@@ -128,7 +134,7 @@ export async function moveOn(
       await deliver(deps, i, reply, next ?? noMatchNotice());
       return;
     }
-    const line = guessed ? small(COPY.guessed) : next ? undefined : COPY.noMatch;
+    const line = guessed ? small(guessedLine(reply.isPublic)) : next ? undefined : COPY.noMatch;
     // Another answer in the lesson moves its check, so the old day may be wrong.
     const finish = intent === "practice" ? undefined : finishButton(ref, bookedCheck);
     const after = movedOn(result, line, finish);
